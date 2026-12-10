@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قطرة / Qatra</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --red:#c8102e; --red-soft:#fdecee; --ink:#1d1d1f; --muted:#6b6b70; --line:#e6e6ea; --bg:#fafafa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--red); color:#fff; padding:16px; }
+  .top { max-width:720px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { margin:0; font-size:22px; }
+  .sub { margin:2px 0 0; font-size:13px; opacity:.9; }
+  .langs button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:5px 9px; cursor:pointer; font-weight:600; }
+  .langs button.on { background:#fff; color:var(--red); }
+  main { max-width:720px; margin:auto; padding:16px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button { flex:1; padding:10px 6px; border:1px solid var(--line); background:#fff; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; color:var(--muted); }
+  .tabs button.on { background:var(--red); border-color:var(--red); color:#fff; }
+  .panel { display:none; } .panel.on { display:block; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  select, input, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:15px; font-family:inherit; background:#fff; }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; }
+  .check input { width:auto; }
+  .btn { width:100%; margin-top:14px; padding:12px; background:var(--red); color:#fff; border:0; border-radius:10px; font-size:16px; font-weight:700; cursor:pointer; }
+  .btn:disabled { opacity:.6; cursor:wait; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .card .name { font-weight:700; }
+  .card .meta { font-size:13px; color:var(--muted); margin-top:3px; }
+  .type { display:inline-block; background:var(--red-soft); color:var(--red); font-weight:800; border-radius:6px; padding:2px 8px; margin-inline-end:6px; }
+  .wa { background:#25d366; color:#fff; text-decoration:none; padding:8px 12px; border-radius:8px; font-size:14px; font-weight:700; white-space:nowrap; }
+  .msg { margin-top:10px; font-size:14px; }
+  .ok { color:#1a7f37; } .err { color:var(--red); }
+  .empty { text-align:center; color:var(--muted); padding:18px; }
+  .count { font-size:13px; color:var(--muted); margin:0 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>🩸 <span data-t="title"></span></h1>
+      <p class="sub" data-t="tagline"></p>
+    </div>
+    <div class="langs">
+      <button data-lang="ar">AR</button>
+      <button data-lang="fr">FR</button>
+      <button data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button data-tab="find" class="on" data-t="tabFind"></button>
+    <button data-tab="register" data-t="tabRegister"></button>
+    <button data-tab="urgent" data-t="tabUrgent"></button>
+  </div>
+
+  <!-- 1. Find donors -->
+  <section id="find" class="panel on">
+    <div class="box">
+      <div class="row">
+        <div><label data-t="bloodType"></label><select id="f-type" class="types"></select></div>
+        <div><label data-t="moughataa"></label><select id="f-place" class="places" data-all="1"></select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="f-compat"> <span data-t="compat"></span></label>
+    </div>
+    <p class="count" id="f-count"></p>
+    <div id="f-list"></div>
+  </section>
+
+  <!-- 2. Register -->
+  <section id="register" class="panel">
+    <form class="box" id="r-form">
+      <label data-t="fullName"></label><input id="r-name" required maxlength="80">
+      <div class="row">
+        <div><label data-t="bloodType"></label><select id="r-type" class="types"></select></div>
+        <div><label data-t="moughataa"></label><select id="r-place" class="places"></select></div>
+      </div>
+      <label data-t="phone"></label><input id="r-phone" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" lang="en" dir="ltr" placeholder="22000000">
+      <button class="btn" type="submit" data-t="registerBtn"></button>
+      <p class="msg" id="r-msg"></p>
+    </form>
+  </section>
+
+  <!-- 3. Urgent requests -->
+  <section id="urgent" class="panel">
+    <div id="u-list"></div>
+    <form class="box" id="q-form">
+      <strong data-t="newRequest"></strong>
+      <div class="row">
+        <div><label data-t="bloodType"></label><select id="q-type" class="types"></select></div>
+        <div><label data-t="units"></label><select id="q-units" lang="en" dir="ltr"></select></div>
+      </div>
+      <label data-t="hospital"></label><input id="q-hospital" required maxlength="100">
+      <label data-t="moughataa"></label><select id="q-place" class="places"></select>
+      <label data-t="phone"></label><input id="q-phone" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" lang="en" dir="ltr" placeholder="22000000">
+      <label data-t="note"></label><textarea id="q-note" rows="2" maxlength="200"></textarea>
+      <button class="btn" type="submit" data-t="requestBtn"></button>
+      <p class="msg" id="q-msg"></p>
+    </form>
+  </section>
+</main>
+
+<script>
+// ===== Supabase keys (publishable key only, never the secret key) =====
+const SUPABASE_URL = 'https://qhgbnqidmemaqvvnhfvx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ucObdgQEASaLoHXgg5Imqg_9SIvEez7';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const TYPES = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+
+// [stored value in Arabic, Latin name]
+const PLACES = [
+  ['تفرغ زينة','Tevragh Zeina'], ['لكصر','Ksar'], ['تيارت','Teyarett'],
+  ['توجنين','Toujounine'], ['عرفات','Arafat'], ['الميناء','El Mina'],
+  ['السبخة','Sebkha'], ['دار النعيم','Dar Naim'], ['الرياض','Riyadh']
+];
+
+// recipient -> donor types that can give to them
+const COMPATIBLE = {
+  'O-':['O-'], 'O+':['O+','O-'],
+  'A-':['A-','O-'], 'A+':['A+','A-','O+','O-'],
+  'B-':['B-','O-'], 'B+':['B+','B-','O+','O-'],
+  'AB-':['AB-','A-','B-','O-'], 'AB+':TYPES
+};
+
+const T = {
+  ar: { title:'قطرة', tagline:'قطرة منك، حياة لغيرك — نواكشوط',
+    tabFind:'ابحث عن متبرع', tabRegister:'سجّل كمتبرع', tabUrgent:'طلبات عاجلة',
+    bloodType:'الفصيلة', moughataa:'المقاطعة', allPlaces:'كل المقاطعات',
+    compat:'أظهر أيضاً المتبرعين المتوافقين', fullName:'الاسم الكامل', phone:'رقم الهاتف (8 أرقام)',
+    registerBtn:'سجّلني متبرعاً', units:'عدد الأكياس', hospital:'المستشفى', note:'ملاحظة (اختياري)',
+    newRequest:'أضف طلباً عاجلاً', requestBtn:'انشر الطلب', whatsapp:'واتساب',
+    found:n=>`${n} متبرع`, noDonors:'لا يوجد متبرع مطابق الآن. جرّب كل المقاطعات أو فعّل المتوافقين.',
+    noRequests:'لا توجد طلبات عاجلة الآن، الحمد لله.', saving:'جارٍ الحفظ...',
+    regOk:'شكراً لك! أصبحت متبرعاً في قطرة.', reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
+    loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
+    units_n:n=>`${n} كيس`, need:'مطلوب' },
+  fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
+    tabFind:'Trouver un donneur', tabRegister:'Devenir donneur', tabUrgent:'Demandes urgentes',
+    bloodType:'Groupe sanguin', moughataa:'Moughataa', allPlaces:'Toutes les moughataas',
+    compat:'Afficher aussi les donneurs compatibles', fullName:'Nom complet', phone:'Téléphone (8 chiffres)',
+    registerBtn:'Je deviens donneur', units:'Poches', hospital:'Hôpital', note:'Note (facultatif)',
+    newRequest:'Ajouter une demande urgente', requestBtn:'Publier la demande', whatsapp:'WhatsApp',
+    found:n=>`${n} donneur(s)`, noDonors:'Aucun donneur pour le moment. Essayez toutes les moughataas ou les compatibles.',
+    noRequests:'Aucune demande urgente pour le moment.', saving:'Enregistrement...',
+    regOk:'Merci ! Vous êtes maintenant donneur sur Qatra.', reqOk:'Demande publiée. Bon rétablissement au patient.',
+    loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:"Non enregistré. Vérifiez votre connexion et réessayez.",
+    units_n:n=>`${n} poche(s)`, need:'Besoin' },
+  en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
+    tabFind:'Find a donor', tabRegister:'Become a donor', tabUrgent:'Urgent requests',
+    bloodType:'Blood type', moughataa:'District', allPlaces:'All districts',
+    compat:'Also show compatible donors', fullName:'Full name', phone:'Phone (8 digits)',
+    registerBtn:'Sign me up as a donor', units:'Units', hospital:'Hospital', note:'Note (optional)',
+    newRequest:'Add an urgent request', requestBtn:'Post request', whatsapp:'WhatsApp',
+    found:n=>`${n} donor(s)`, noDonors:'No matching donors yet. Try all districts or turn on compatible donors.',
+    noRequests:'No urgent requests right now.', saving:'Saving...',
+    regOk:'Thank you! You are now a Qatra donor.', reqOk:'Request posted. Wishing the patient a quick recovery.',
+    loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
+    units_n:n=>`${n} unit(s)`, need:'Needs' }
+};
+
+let lang = 'ar';
+const $ = id => document.getElementById(id);
+const t = k => T[lang][k];
+const placeName = ar => { const p = PLACES.find(x => x[0] === ar); return !p ? (ar || '') : (lang === 'ar' ? p[0] : p[1]); };
+
+// blood type always left-to-right
+function typeTag(type) {
+  const s = document.createElement('bdi');
+  s.dir = 'ltr'; s.className = 'type'; s.textContent = type;
+  return s;
+}
+
+function whatsapp(phone) {
+  const a = document.createElement('a');
+  a.className = 'wa'; a.target = '_blank'; a.rel = 'noopener';
+  a.href = 'https://wa.me/222' + String(phone).replace(/\D/g, '');
+  a.textContent = t('whatsapp');
+  return a;
+}
+
+function fillSelects() {
+  const u = $('q-units'); if (!u.options.length) for (let i = 1; i <= 10; i++) { const o = document.createElement('option'); o.value = i; o.textContent = String(i); u.appendChild(o); }
+  document.querySelectorAll('select.types').forEach(sel => {
+    const v = sel.value; sel.innerHTML = '';
+    TYPES.forEach(ty => { const o = document.createElement('option'); o.value = ty; o.textContent = ty; o.dir = 'ltr'; sel.appendChild(o); });
+    if (v) sel.value = v;
+  });
+  document.querySelectorAll('select.places').forEach(sel => {
+    const v = sel.value; sel.innerHTML = '';
+    if (sel.dataset.all) { const o = document.createElement('option'); o.value = ''; o.textContent = t('allPlaces'); sel.appendChild(o); }
+    PLACES.forEach(p => { const o = document.createElement('option'); o.value = p[0]; o.textContent = lang === 'ar' ? p[0] : p[1]; sel.appendChild(o); });
+    if (v !== undefined) sel.value = v;
+  });
+}
+
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach(el => { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+  fillSelects();
+  loadDonors(); loadRequests();
+}
+
+// ===== 1. Find donors =====
+async function loadDonors() {
+  const type = $('f-type').value, place = $('f-place').value;
+  const types = $('f-compat').checked ? COMPATIBLE[type] : [type];
+  let q = db.from('donors').select('full_name,blood_type,moughataa,phone').eq('available', true).in('blood_type', types).order('created_at', { ascending:false });
+  if (place) q = q.eq('moughataa', place);
+  const list = $('f-list'); list.innerHTML = '';
+  const { data, error } = await q;
+  if (error) { $('f-count').textContent = ''; list.appendChild(emptyMsg(t('loadErr'))); console.error(error); return; }
+  $('f-count').textContent = t('found')(data.length);
+  if (!data.length) { list.appendChild(emptyMsg(t('noDonors'))); return; }
+  data.forEach(d => {
+    const card = document.createElement('div'); card.className = 'card';
+    const info = document.createElement('div');
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = d.full_name;
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.appendChild(typeTag(d.blood_type)); meta.appendChild(document.createTextNode(placeName(d.moughataa)));
+    info.append(name, meta);
+    card.append(info, whatsapp(d.phone));
+    list.appendChild(card);
+  });
+}
+
+function emptyMsg(text) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = text; return p; }
+
+// ===== 2. Register =====
+$('r-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'), msg = $('r-msg');
+  btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
+  const { error } = await db.from('donors').insert({
+    full_name: $('r-name').value.trim(), blood_type: $('r-type').value,
+    moughataa: $('r-place').value, phone: $('r-phone').value.trim()
+  });
+  btn.disabled = false; btn.textContent = t('registerBtn');
+  if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
+  msg.className = 'msg ok'; msg.textContent = t('regOk');
+  e.target.reset(); loadDonors();
+});
+
+// ===== 3. Urgent requests =====
+async function loadRequests() {
+  const list = $('u-list'); list.innerHTML = '';
+  const { data, error } = await db.from('requests').select('*').eq('status', 'open').order('created_at', { ascending:false });
+  if (error) { list.appendChild(emptyMsg(t('loadErr'))); console.error(error); return; }
+  if (!data.length) { list.appendChild(emptyMsg(t('noRequests'))); return; }
+  data.forEach(r => {
+    const card = document.createElement('div'); card.className = 'card';
+    const info = document.createElement('div');
+    const name = document.createElement('div'); name.className = 'name';
+    name.appendChild(document.createTextNode(t('need') + ' ')); name.appendChild(typeTag(r.blood_type));
+    name.appendChild(document.createTextNode(t('units_n')(r.units)));
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = r.hospital + (r.moughataa ? ' — ' + placeName(r.moughataa) : '') + (r.note ? ' · ' + r.note : '');
+    info.append(name, meta);
+    card.append(info, whatsapp(r.contact_phone));
+    list.appendChild(card);
+  });
+}
+
+$('q-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'), msg = $('q-msg');
+  btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
+  const { error } = await db.from('requests').insert({
+    blood_type: $('q-type').value, units: parseInt($('q-units').value, 10) || 1,
+    hospital: $('q-hospital').value.trim(), moughataa: $('q-place').value,
+    contact_phone: $('q-phone').value.trim(), note: $('q-note').value.trim() || null
+  });
+  btn.disabled = false; btn.textContent = t('requestBtn');
+  if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
+  msg.className = 'msg ok'; msg.textContent = t('reqOk');
+  e.target.reset(); loadRequests();
+});
+
+// ===== Tabs, language, filters =====
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab));
+}));
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+['f-type','f-place','f-compat'].forEach(id => $(id).addEventListener('change', loadDonors));
+
+setLang('ar');
+</script>
+</body>
+</html>
