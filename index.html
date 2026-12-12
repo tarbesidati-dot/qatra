@@ -172,7 +172,7 @@ const T = {
     reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
     loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
     errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
-    errPlace:'اختر المقاطعة.', errHospital:'اكتب اسم المستشفى.',
+    errPlace:'اختر المقاطعة.', errHospital:'اكتب اسم المستشفى.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
     units_n:n=>`${n} كيس`, need:'مطلوب' },
   fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
     tabFind:'Donneurs', tabRegister:'Devenir donneur', tabUrgent:'Demandes urgentes',
@@ -192,7 +192,7 @@ const T = {
     reqOk:'Demande publiée. Bon rétablissement au patient.',
     loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:'Non enregistré. Vérifiez votre connexion et réessayez.',
     errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
-    errPlace:'Choisissez la moughataa.', errHospital:'Indiquez le nom de l\'hôpital.',
+    errPlace:'Choisissez la moughataa.', errHospital:'Indiquez le nom de l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
     units_n:n=>`${n} poche(s)`, need:'Besoin' },
   en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
     tabFind:'Donors', tabRegister:'Become a donor', tabUrgent:'Urgent requests',
@@ -212,7 +212,7 @@ const T = {
     reqOk:'Request posted. Wishing the patient a quick recovery.',
     loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
     errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
-    errPlace:'Choose a district.', errHospital:'Enter the hospital name.',
+    errPlace:'Choose a district.', errHospital:'Enter the hospital name.', errDup:'This number is already registered on Qatra.',
     units_n:n=>`${n} unit(s)`, need:'Needs' }
 };
 
@@ -335,6 +335,7 @@ $('r-form').addEventListener('submit', async e => {
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
   const { error } = await db.from('donors').insert({ full_name: name, blood_type: $('r-type').value, moughataa: place, phone });
   btn.disabled = false; btn.textContent = t('registerBtn');
+  if (error && error.code === '23505') { setErr('r-phone', 'errDup'); return; }
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
   msg.className = 'msg ok'; msg.textContent = t('regOk');
   e.target.reset(); fillSelects();
