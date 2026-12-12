@@ -97,7 +97,7 @@
         <div><label data-t="moughataa"></label><select id="r-place" class="places" data-pick="1"></select>
           <div class="field-err" id="r-place-err"></div></div>
       </div>
-      <label data-t="phone"></label><input id="r-phone" inputmode="numeric" maxlength="8" lang="en" dir="ltr" placeholder="22000000" autocomplete="tel">
+      <label data-t="phone"></label><input id="r-phone" inputmode="tel" maxlength="16" lang="en" dir="ltr" placeholder="22000000" autocomplete="tel">
       <div class="field-err" id="r-phone-err"></div>
       <button class="btn" type="submit" data-t="registerBtn"></button>
       <p class="msg" id="r-msg"></p>
@@ -120,7 +120,7 @@
       <div class="field-err" id="q-place-err"></div>
       <button type="button" class="btn-light" id="q-geo" data-t="addLocation"></button>
       <div class="hint" id="q-geo-msg"></div>
-      <label data-t="phone"></label><input id="q-phone" inputmode="numeric" maxlength="8" lang="en" dir="ltr" placeholder="22000000">
+      <label data-t="phone"></label><input id="q-phone" inputmode="tel" maxlength="16" lang="en" dir="ltr" placeholder="22000000">
       <div class="field-err" id="q-phone-err"></div>
       <label data-t="note"></label><textarea id="q-note" rows="2" maxlength="200"></textarea>
       <button class="btn" type="submit" data-t="requestBtn"></button>
@@ -157,7 +157,7 @@ const T = {
   ar: { title:'قطرة', tagline:'قطرة منك، حياة لغيرك — نواكشوط',
     tabFind:'المتبرعون', tabRegister:'سجّل كمتبرع', tabUrgent:'طلبات عاجلة',
     bloodType:'الفصيلة', moughataa:'المقاطعة', allPlaces:'كل المقاطعات', pickPlace:'اختر المقاطعة',
-    compat:'احسب أيضاً الفصائل المتوافقة', fullName:'الاسم الكامل', phone:'رقم الهاتف (8 أرقام)',
+    compat:'احسب أيضاً الفصائل المتوافقة', fullName:'الاسم الكامل', phone:'رقم الهاتف',
     registerBtn:'سجّلني متبرعاً', units:'عدد الأكياس', hospital:'المستشفى', note:'ملاحظة (اختياري)',
     newRequest:'أضف طلباً عاجلاً', requestBtn:'انشر الطلب', whatsapp:'واتساب',
     donorsLabel:'متبرع متاح', inArea:'في هذه المقاطعة', inCity:'في نواكشوط كلها',
@@ -171,13 +171,13 @@ const T = {
     regOk:'شكراً لك! وصل تسجيلك، وسيُراجَع قريباً. تابع صفحة الطلبات العاجلة.',
     reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
     loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
-    errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'رقم غير صحيح: 8 أرقام ويبدأ بـ 2 أو 3 أو 4.',
+    errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
     errPlace:'اختر المقاطعة.', errHospital:'اكتب اسم المستشفى.',
     units_n:n=>`${n} كيس`, need:'مطلوب' },
   fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
     tabFind:'Donneurs', tabRegister:'Devenir donneur', tabUrgent:'Demandes urgentes',
     bloodType:'Groupe sanguin', moughataa:'Moughataa', allPlaces:'Toutes les moughataas', pickPlace:'Choisir la moughataa',
-    compat:'Compter aussi les groupes compatibles', fullName:'Nom complet', phone:'Téléphone (8 chiffres)',
+    compat:'Compter aussi les groupes compatibles', fullName:'Nom complet', phone:'Téléphone',
     registerBtn:'Je deviens donneur', units:'Poches', hospital:'Hôpital', note:'Note (facultatif)',
     newRequest:'Ajouter une demande urgente', requestBtn:'Publier la demande', whatsapp:'WhatsApp',
     donorsLabel:'donneur(s) disponible(s)', inArea:'dans cette moughataa', inCity:'dans tout Nouakchott',
@@ -191,13 +191,13 @@ const T = {
     regOk:'Merci ! Votre inscription a été reçue et sera vérifiée bientôt. Suivez les demandes urgentes.',
     reqOk:'Demande publiée. Bon rétablissement au patient.',
     loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:'Non enregistré. Vérifiez votre connexion et réessayez.',
-    errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Numéro invalide : 8 chiffres, commençant par 2, 3 ou 4.',
+    errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
     errPlace:'Choisissez la moughataa.', errHospital:'Indiquez le nom de l\'hôpital.',
     units_n:n=>`${n} poche(s)`, need:'Besoin' },
   en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
     tabFind:'Donors', tabRegister:'Become a donor', tabUrgent:'Urgent requests',
     bloodType:'Blood type', moughataa:'District', allPlaces:'All districts', pickPlace:'Choose a district',
-    compat:'Also count compatible blood types', fullName:'Full name', phone:'Phone (8 digits)',
+    compat:'Also count compatible blood types', fullName:'Full name', phone:'Phone number',
     registerBtn:'Sign me up as a donor', units:'Units', hospital:'Hospital', note:'Note (optional)',
     newRequest:'Add an urgent request', requestBtn:'Post request', whatsapp:'WhatsApp',
     donorsLabel:'available donor(s)', inArea:'in this district', inCity:'in all of Nouakchott',
@@ -211,7 +211,7 @@ const T = {
     regOk:'Thank you! We received your sign-up and will check it soon. Keep an eye on urgent requests.',
     reqOk:'Request posted. Wishing the patient a quick recovery.',
     loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
-    errName:'Enter your full name (at least 3 letters).', errPhone:'Invalid number: 8 digits, starting with 2, 3 or 4.',
+    errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
     errPlace:'Choose a district.', errHospital:'Enter the hospital name.',
     units_n:n=>`${n} unit(s)`, need:'Needs' }
 };
@@ -221,7 +221,12 @@ let geo = null;   // {lat, lng} for the urgent request
 const $ = id => document.getElementById(id);
 const t = k => T[lang][k];
 const placeName = ar => { const p = PLACES.find(x => x[0] === ar); return !p ? (ar || '') : (lang === 'ar' ? p[0] : p[1]); };
-const toWestern = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+const toWestern = s => {
+  let d = s.replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g, x => '۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/\D/g, '');
+  if (d.length === 13 && d.startsWith('00222')) d = d.slice(5);   // 00222 XXXXXXXX
+  if (d.length === 11 && d.startsWith('222')) d = d.slice(3);     // +222 XXXXXXXX
+  return d;
+};
 
 // remember the language between visits
 function saveLang(l) { try { localStorage.setItem('qatra-lang', l); } catch (e) {} }
@@ -324,6 +329,7 @@ $('r-form').addEventListener('submit', async e => {
     setErr('r-place', place ? null : 'errPlace'),
     setErr('r-phone', PHONE_RE.test(phone) ? null : 'errPhone')
   ].every(Boolean);
+  $('r-msg').textContent = '';
   if (!ok) return;
   const btn = e.target.querySelector('button[type=submit]'), msg = $('r-msg');
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
@@ -379,6 +385,7 @@ $('q-form').addEventListener('submit', async e => {
     setErr('q-place', place ? null : 'errPlace'),
     setErr('q-phone', PHONE_RE.test(phone) ? null : 'errPhone')
   ].every(Boolean);
+  $('q-msg').textContent = '';
   if (!ok) return;
   const btn = e.target.querySelector('button[type=submit]'), msg = $('q-msg');
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
@@ -402,6 +409,9 @@ function showTab(name) {
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 ['f-type','f-place','f-compat'].forEach(id => $(id).addEventListener('change', loadCounts));
+
+['r-name','r-place','r-phone','q-hospital','q-place','q-phone'].forEach(id =>
+  $(id).addEventListener('input', () => { $(id).classList.remove('invalid'); $(id + '-err').textContent = ''; }));
 
 setLang(savedLang() || 'ar');
 </script>
