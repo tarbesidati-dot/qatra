@@ -3,7 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>قطرة / Qatra</title>
+<title>قطرة / Qatra — التبرع بالدم في نواكشوط</title>
+<meta name="description" content="قطرة: تطبيق مجاني يساعدك تجد متبرعاً بالدم في نواكشوط خلال دقيقة. Qatra : trouvez un donneur de sang à Nouakchott en une minute.">
+<meta name="theme-color" content="#c8102e">
+
+<!-- Icons -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<!-- Open Graph (WhatsApp, Facebook, LinkedIn...) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Qatra">
+<meta property="og:url" content="https://qatra-eta.vercel.app/">
+<meta property="og:title" content="قطرة / Qatra — التبرع بالدم في نواكشوط">
+<meta property="og:description" content="قطرة منك، حياة لغيرك. ابحث عن متبرع بالدم في نواكشوط خلال دقيقة، بالعربية والفرنسية والإنجليزية.">
+<meta property="og:image" content="https://qatra-eta.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="قطرة / Qatra — التبرع بالدم في نواكشوط">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+
+<!-- X / Twitter -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="قطرة / Qatra — التبرع بالدم في نواكشوط">
+<meta name="twitter:description" content="قطرة منك، حياة لغيرك. ابحث عن متبرع بالدم في نواكشوط خلال دقيقة.">
+<meta name="twitter:image" content="https://qatra-eta.vercel.app/og-image.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --red:#c8102e; --red-soft:#fdecee; --ink:#1d1d1f; --muted:#6b6b70; --line:#e6e6ea; --bg:#fafafa; }
@@ -145,6 +172,22 @@ const PLACES = [
   ['السبخة','Sebkha'], ['دار النعيم','Dar Naim'], ['الرياض','Riyadh']
 ];
 
+// approximate centre of each moughataa: [lat, lng]
+const CENTRES = {
+  'تفرغ زينة':[18.105,-15.975], 'لكصر':[18.100,-15.950], 'تيارت':[18.125,-15.940],
+  'توجنين':[18.070,-15.900], 'عرفات':[18.045,-15.955], 'الميناء':[18.030,-15.985],
+  'السبخة':[18.070,-15.990], 'دار النعيم':[18.110,-15.910], 'الرياض':[18.000,-15.950]
+};
+function nearestPlace(lat, lng) {
+  if (lat < 17.9 || lat > 18.3 || lng < -16.1 || lng > -15.8) return null;   // outside Nouakchott
+  let best = null, bestD = Infinity;
+  for (const [name, [a, b]] of Object.entries(CENTRES)) {
+    const d = (lat - a) ** 2 + (lng - b) ** 2;
+    if (d < bestD) { bestD = d; best = name; }
+  }
+  return best;
+}
+
 // recipient -> donor types that can give to them
 const COMPATIBLE = {
   'O-':['O-'], 'O+':['O+','O-'],
@@ -165,7 +208,7 @@ const T = {
     ctaRequest:'انشر طلباً عاجلاً ليراه المتبرعون',
     privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، وهم يتواصلون معك.',
     regPrivacy:'🔒 رقمك لا يظهر لأحد.',
-    addLocation:'📍 أضف موقعي الحالي (اختياري)', locOk:'✓ تم تحديد الموقع', locErr:'تعذّر تحديد الموقع. اكتب المستشفى والمقاطعة فقط.',
+    addLocation:'📍 حدّث موقعي', locOk:'✓ تم تحديد الموقع', locErr:'تعذّر تحديد الموقع. اكتب المستشفى والمقاطعة فقط.',
     locating:'جارٍ تحديد الموقع...', onMap:'📍 الموقع على الخريطة',
     noRequests:'لا توجد طلبات عاجلة الآن، الحمد لله.', saving:'جارٍ الحفظ...',
     regOk:'جزاكم الله خيراً، يثبت الله لنا ولكم الأجر! أصبحت متبرعاً في قطرة.',
@@ -185,7 +228,7 @@ const T = {
     ctaRequest:'Publier une demande urgente pour les donneurs',
     privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande, ils vous contacteront.',
     regPrivacy:'🔒 Votre numéro n\'est visible par personne.',
-    addLocation:'📍 Ajouter ma position (facultatif)', locOk:'✓ Position ajoutée', locErr:'Position introuvable. Indiquez seulement l\'hôpital et la moughataa.',
+    addLocation:'📍 Mettre à jour ma position', locOk:'✓ Position ajoutée', locErr:'Position introuvable. Indiquez seulement l\'hôpital et la moughataa.',
     locating:'Localisation...', onMap:'📍 Voir sur la carte',
     noRequests:'Aucune demande urgente pour le moment.', saving:'Enregistrement...',
     regOk:'Merci, qu\'Allah vous récompense ! Vous êtes maintenant donneur sur Qatra.',
@@ -205,7 +248,7 @@ const T = {
     ctaRequest:'Post an urgent request for donors',
     privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and they will contact you.',
     regPrivacy:'🔒 Nobody can see your number.',
-    addLocation:'📍 Add my current location (optional)', locOk:'✓ Location added', locErr:"Couldn't get your location. Just enter the hospital and district.",
+    addLocation:'📍 Update my location', locOk:'✓ Location added', locErr:"Couldn't get your location. Just enter the hospital and district.",
     locating:'Getting location...', onMap:'📍 See on the map',
     noRequests:'No urgent requests right now.', saving:'Saving...',
     regOk:'Thank you, may God reward you! You are now a Qatra donor.',
@@ -231,6 +274,11 @@ const toWestern = s => {
 // remember the language between visits
 function saveLang(l) { try { localStorage.setItem('qatra-lang', l); } catch (e) {} }
 function savedLang() { try { const l = localStorage.getItem('qatra-lang'); return T[l] ? l : null; } catch (e) { return null; } }
+function browserLang() {
+  const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const l of list) { const c = String(l).slice(0, 2).toLowerCase(); if (T[c]) return c; }
+  return 'ar';
+}
 
 // blood type always left-to-right
 function typeTag(type) {
@@ -276,8 +324,8 @@ function fillSelects() {
   });
 }
 
-function setLang(l) {
-  lang = l; saveLang(l);
+function setLang(l, remember) {
+  lang = l; if (remember) saveLang(l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-t]').forEach(el => { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
@@ -366,16 +414,22 @@ async function loadRequests() {
   });
 }
 
-$('q-geo').addEventListener('click', () => {
+function locate(auto) {
   const m = $('q-geo-msg');
-  if (!navigator.geolocation) { m.textContent = t('locErr'); return; }
-  m.textContent = t('locating');
-  navigator.geolocation.getCurrentPosition(
-    p => { geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; m.textContent = t('locOk'); },
-    () => { geo = null; m.textContent = t('locErr'); },
-    { enableHighAccuracy:true, timeout:10000 }
-  );
-});
+  if (!navigator.geolocation) { if (!auto) m.textContent = t('locErr'); return; }
+  if (!auto) m.textContent = t('locating');
+  navigator.geolocation.getCurrentPosition(p => {
+    geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) };
+    const place = nearestPlace(geo.lat, geo.lng);
+    if (place) {
+      ['f-place', 'r-place', 'q-place'].forEach(id => { if (!$(id).value) $(id).value = place; });
+      loadCounts();
+    }
+    m.textContent = t('locOk') + (place ? ' — ' + placeName(place) : '');
+  }, () => { geo = null; if (!auto) m.textContent = t('locErr'); },
+  { enableHighAccuracy:true, timeout:10000, maximumAge:300000 });
+}
+$('q-geo').addEventListener('click', () => locate(false));
 
 $('q-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -399,7 +453,7 @@ $('q-form').addEventListener('submit', async e => {
   btn.disabled = false; btn.textContent = t('requestBtn');
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
   msg.className = 'msg ok'; msg.textContent = t('reqOk');
-  e.target.reset(); geo = null; $('q-geo-msg').textContent = ''; fillSelects(); loadRequests();
+  e.target.reset(); fillSelects(); loadRequests();
 });
 
 // ===== Tabs, language, filters =====
@@ -408,13 +462,14 @@ function showTab(name) {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === name));
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
 ['f-type','f-place','f-compat'].forEach(id => $(id).addEventListener('change', loadCounts));
 
 ['r-name','r-place','r-phone','q-hospital','q-place','q-phone'].forEach(id =>
   $(id).addEventListener('input', () => { $(id).classList.remove('invalid'); $(id + '-err').textContent = ''; }));
 
-setLang(savedLang() || 'ar');
+setLang(savedLang() || browserLang());
+locate(true);   // ask for the location once, on arrival
 </script>
 </body>
 </html>
