@@ -129,6 +129,8 @@
         <div><label data-t="moughataa"></label><select id="r-place" class="places" data-pick="1"></select>
           <div class="field-err" id="r-place-err"></div></div>
       </div>
+      <button type="button" class="btn-light" id="r-geo" data-t="useLocation"></button>
+      <div class="hint" id="r-geo-msg"></div>
       <label data-t="phone"></label><input id="r-phone" inputmode="tel" maxlength="16" lang="en" dir="ltr" placeholder="22000000" autocomplete="tel">
       <div class="field-err" id="r-phone-err"></div>
       <button class="btn" type="submit" data-t="registerBtn"></button>
@@ -301,7 +303,12 @@ const T = {
     privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، وهم يتواصلون معك.',
     regPrivacy:'🔒 رقمك لا يظهر لأحد.',
     addLocation:'📍 حدّث موقعي', locOk:'✓ تم تحديد الموقع', locErr:'تعذّر تحديد الموقع. اكتب المستشفى والمقاطعة فقط.',
-    locating:'جارٍ تحديد الموقع...', onMap:'📍 الموقع على الخريطة',
+    locating:'جارٍ تحديد الموقع...', useLocation:'📍 استخدم موقعي لتحديد مقاطعتي',
+    helpAndroid:'الموقع غير مسموح. اضغط 🔒 بجانب الرابط في الأعلى ← الأذونات ← الموقع ← سماح، وتأكد أن GPS مفعّل في الهاتف، ثم أعد المحاولة.',
+    helpIOS:'الموقع غير مسموح. افتح الإعدادات ← الخصوصية والأمان ← خدمات الموقع ← Safari ← «أثناء الاستخدام»، ثم أعد المحاولة.',
+    helpOther:'الموقع غير مسموح. اسمح للموقع من إعدادات المتصفح، ثم أعد المحاولة.',
+    gpsOff:'لم نستطع تحديد موقعك. فعّل GPS في الهاتف وحاول مجدداً.',
+    inApp:'افتح الرابط في Chrome أو Safari لتحديد موقعك.', onMap:'📍 الموقع على الخريطة',
     noRequests:'لا توجد طلبات عاجلة الآن، الحمد لله.', saving:'جارٍ الحفظ...',
     regOk:'جزاكم الله خيراً، يثبت الله لنا ولكم الأجر! أصبحت متبرعاً في قطرة.',
     reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
@@ -322,7 +329,12 @@ const T = {
     privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande, ils vous contacteront.',
     regPrivacy:'🔒 Votre numéro n\'est visible par personne.',
     addLocation:'📍 Mettre à jour ma position', locOk:'✓ Position ajoutée', locErr:'Position introuvable. Indiquez seulement l\'hôpital et la moughataa.',
-    locating:'Localisation...', onMap:'📍 Voir sur la carte',
+    locating:'Localisation...', useLocation:'📍 Utiliser ma position pour ma moughataa',
+    helpAndroid:'Position refusée. Appuyez sur 🔒 à côté de l\'adresse ← Autorisations ← Position ← Autoriser, activez le GPS, puis réessayez.',
+    helpIOS:'Position refusée. Réglages ← Confidentialité ← Service de localisation ← Safari ← « Lorsque l\'app est active », puis réessayez.',
+    helpOther:'Position refusée. Autorisez-la dans les réglages du navigateur, puis réessayez.',
+    gpsOff:'Position introuvable. Activez le GPS et réessayez.',
+    inApp:'Ouvrez le lien dans Chrome ou Safari pour utiliser votre position.', onMap:'📍 Voir sur la carte',
     noRequests:'Aucune demande urgente pour le moment.', saving:'Enregistrement...',
     regOk:'Merci, qu\'Allah vous récompense ! Vous êtes maintenant donneur sur Qatra.',
     reqOk:'Demande publiée. Bon rétablissement au patient.',
@@ -343,7 +355,12 @@ const T = {
     privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and they will contact you.',
     regPrivacy:'🔒 Nobody can see your number.',
     addLocation:'📍 Update my location', locOk:'✓ Location added', locErr:"Couldn't get your location. Just enter the hospital and district.",
-    locating:'Getting location...', onMap:'📍 See on the map',
+    locating:'Getting location...', useLocation:'📍 Use my location for my district',
+    helpAndroid:'Location is blocked. Tap 🔒 next to the address ← Permissions ← Location ← Allow, turn on GPS, then try again.',
+    helpIOS:'Location is blocked. Settings ← Privacy ← Location Services ← Safari ← "While Using", then try again.',
+    helpOther:'Location is blocked. Allow it in your browser settings, then try again.',
+    gpsOff:"Couldn't find your location. Turn on GPS and try again.",
+    inApp:'Open the link in Chrome or Safari to use your location.', onMap:'📍 See on the map',
     noRequests:'No urgent requests right now.', saving:'Saving...',
     regOk:'Thank you, may God reward you! You are now a Qatra donor.',
     reqOk:'Request posted. Wishing the patient a quick recovery.',
@@ -544,10 +561,14 @@ async function loadRequests() {
   });
 }
 
+function geoMsg(text) { $('q-geo-msg').textContent = text; $('r-geo-msg').textContent = text; }
+const UA = navigator.userAgent || '';
+const IS_IOS = /iPhone|iPad|iPod/.test(UA), IS_ANDROID = /Android/.test(UA);
+const IN_APP = /FBAN|FBAV|Instagram|Snapchat|; wv\)/.test(UA);   // in-app browsers often block location
+
 function locate(auto) {
-  const m = $('q-geo-msg');
-  if (!navigator.geolocation) { if (!auto) m.textContent = t('locErr'); return; }
-  if (!auto) m.textContent = t('locating');
+  if (!navigator.geolocation) { if (!auto) geoMsg(t('helpOther')); return; }
+  if (!auto) geoMsg(t('locating'));
   navigator.geolocation.getCurrentPosition(async p => {
     geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) };
     // only trust OpenStreetMap's answer: the old "nearest centre" guess was often wrong
@@ -556,10 +577,15 @@ function locate(auto) {
       ['r-place', 'q-place'].forEach(id => { if (!$(id).value) $(id).value = place; });
     }
     loadCounts(); loadRequests();
-    m.textContent = t('locOk') + (place ? ' — ' + placeName(place) : '');
-  }, () => { geo = null; if (!auto) m.textContent = t('locErr'); },
-  { enableHighAccuracy:true, timeout:10000, maximumAge:300000 });
+    geoMsg(t('locOk') + (place ? ' — ' + placeName(place) : ''));
+  }, err => {
+    geo = null;
+    let help = err && err.code === 1 ? (IS_ANDROID ? t('helpAndroid') : IS_IOS ? t('helpIOS') : t('helpOther')) : t('gpsOff');
+    if (IN_APP) help = t('inApp') + ' ' + help;
+    if (!auto || (err && err.code === 1)) geoMsg(help);
+  }, { enableHighAccuracy:true, timeout:15000, maximumAge:300000 });
 }
+$('r-geo').addEventListener('click', () => locate(false));
 $('q-geo').addEventListener('click', () => locate(false));
 
 $('q-form').addEventListener('submit', async e => {
