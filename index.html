@@ -66,6 +66,7 @@
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .card .name { font-weight:700; }
   .card .meta { font-size:13px; color:var(--muted); margin-top:3px; }
+  .dist { font-size:13px; color:var(--red); font-weight:700; margin-top:4px; }
   .card .map { font-size:13px; color:#0b62c4; text-decoration:none; display:inline-block; margin-top:4px; }
   .type { display:inline-block; background:var(--red-soft); color:var(--red); font-weight:800; border-radius:6px; padding:2px 8px; margin-inline-end:6px; }
   .wa { background:#25d366; color:#fff; text-decoration:none; padding:8px 12px; border-radius:8px; font-size:14px; font-weight:700; white-space:nowrap; }
@@ -104,6 +105,10 @@
         <div><label data-t="moughataa"></label><select id="f-place" class="places" data-all="1"></select></div>
       </div>
       <label class="check"><input type="checkbox" id="f-compat" checked> <span data-t="compat"></span></label>
+      <div id="f-radius-box" style="display:none">
+        <label data-t="radius"></label>
+        <select id="f-radius" lang="en"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select>
+      </div>
     </div>
     <div class="box result">
       <div class="big" id="f-count">–</div>
@@ -141,7 +146,8 @@
         <div><label data-t="bloodType"></label><select id="q-type" class="types"></select></div>
         <div><label data-t="units"></label><select id="q-units" lang="en" dir="ltr"></select></div>
       </div>
-      <label data-t="hospital"></label><input id="q-hospital" maxlength="100">
+      <label data-t="hospital"></label><select id="q-hospital"></select>
+      <input id="q-hospital-other" maxlength="100" style="display:none;margin-top:8px">
       <div class="field-err" id="q-hospital-err"></div>
       <label data-t="moughataa"></label><select id="q-place" class="places" data-pick="1"></select>
       <div class="field-err" id="q-place-err"></div>
@@ -172,6 +178,57 @@ const PLACES = [
   ['السبخة','Sebkha'], ['دار النعيم','Dar Naim'], ['الرياض','Riyadh']
 ];
 
+// Nouakchott hospitals, clinics and health centres (OpenStreetMap / Healthsites, Dec 2026)
+// [group, Arabic name (stored), French name, lat, lng]
+const HOSPITALS = [
+  ['h','المستشفى الوطني','Centre Hospitalier National',18.08749,-15.98733],
+  ['h','مركز الاستطباب للتخصصات','Centre Hospitalier des Spécialités (CHS)',18.08224,-15.99842],
+  ['h','مستشفى صباح','Hôpital Sabah'],
+  ['h','مستشفى الصداقة',"Hôpital de l'Amitié",18.0632,-15.9577],
+  ['h','مستشفى الشيخ زايد','Hôpital Cheikh Zayed',18.07506,-15.93583],
+  ['h','مستشفى تنسويلم','Hôpital de Tensweilem',18.07669,-15.94323],
+  ['h','مستشفى الأم والطفل','Hôpital Mère et Enfant'],
+  ['h','المستشفى العسكري','Hôpital Militaire',18.10886,-15.95286],
+  ['h','مركز طب القلب','Centre National de Cardiologie',18.14821,-15.9942],
+  ['h','مستشفى الأنكولوجيا',"Centre National d'Oncologie",18.09146,-15.97989],
+  ['h','المركز الوطني لأمراض العظام والحروق','Centre de Traumatologie et des Grands Brûlés',18.08629,-15.9907],
+  ['h','مستشفى العيون','Hôpital Ophtalmologique',18.10526,-15.96208],
+  ['h','مستشفى الميناء',"Hôpital d'El Mina"],
+  ['c','مصحة الشفاء','Clinique Chiva',18.10051,-15.98464],
+  ['c','مصحة النجاح','Clinique Ennejah'],
+  ['c','عيادة ابن سينا','Clinique Ibn Sina',18.09981,-15.99448],
+  ['c','مصحة الصحة','Clinique Essiha',18.07291,-15.94355],
+  ['c','عيادة دار الصحة','Clinique Dar Essiha'],
+  ['c','عيادة المرام','Clinique El Maram'],
+  ['c','مصحة الرضى','Clinique Erridha',18.0748,-15.9506],
+  ['c','عيادة المنار','Clinique El Menar'],
+  ['c','عيادة المنار توجنين','Clinique El Menar Toujounine',18.0667,-15.8963],
+  ['c','عيادة العناية','Clinique El Inaya',18.1025,-15.9743],
+  ['c','العيادة الطبية الجراحية','Clinique Médico-Chirurgicale',18.1064,-15.9733],
+  ['c','مستوصف نواكشوط','Polyclinique de Nouakchott',18.0817,-15.9809],
+  ['c','عيادة السلام','Clinique Essalam',18.0953,-15.9758],
+  ['c','عيادة سوكوجيم','Clinique Socogim'],
+  ['c','مصحة الرضوان','Clinique Erridwane',18.1172,-15.9236],
+  ['c','عيادة كيسي','Clinique Kissi'],
+  ['c','المركز الطبي للشرطة الوطنية','Centre médical de la Police nationale',18.0717,-15.9488],
+  ['s','مستوصف الرياض','Centre de santé de Riyadh'],
+  ['s','مستوصف تيارت','Centre de santé de Teyarett'],
+  ['s','مركز صحة توجنين','Centre de santé de Toujounine'],
+  ['s','المركز الصحي السويسري','Centre de santé Suisse'],
+  ['s','مركز الصحة إيطاليا','Centre de santé Italie']
+];
+const OTHER = '__other__';
+// moughataa of each place, as confirmed locally (only these are filled automatically)
+const HOSPITAL_PLACE = {
+  'المستشفى الوطني':'تفرغ زينة', 'مركز الاستطباب للتخصصات':'تفرغ زينة', 'مستشفى صباح':'تفرغ زينة',
+  'مستشفى الصداقة':'عرفات', 'مستشفى الشيخ زايد':'دار النعيم', 'مستشفى تنسويلم':'دار النعيم',
+  'مستشفى الأم والطفل':'لكصر', 'المستشفى العسكري':'لكصر', 'مركز طب القلب':'تفرغ زينة',
+  'مستشفى الأنكولوجيا':'تفرغ زينة', 'المركز الوطني لأمراض العظام والحروق':'تفرغ زينة', 'مستشفى العيون':'لكصر',
+  'مستشفى الميناء':'الميناء', 'مصحة الشفاء':'تفرغ زينة', 'مصحة النجاح':'تفرغ زينة',
+  'مستوصف الرياض':'الرياض', 'مستوصف تيارت':'تيارت', 'عيادة المنار توجنين':'توجنين', 'مركز صحة توجنين':'توجنين'
+};
+const hospitalLabel = ar => { const h = HOSPITALS.find(x => x[1] === ar); return !h ? ar : (lang === 'ar' ? h[1] : h[2]); };
+
 // approximate centre of each moughataa: [lat, lng]
 const CENTRES = {
   'تفرغ زينة':[18.105,-15.975], 'لكصر':[18.100,-15.950], 'تيارت':[18.125,-15.940],
@@ -188,6 +245,40 @@ function nearestPlace(lat, lng) {
   return best;
 }
 
+// Ask OpenStreetMap (Nominatim) which moughataa a point is in.
+const PLACE_NAMES = {
+  'تفرغ زينة':['tevragh zeina','tevragh-zeina','tavragh zeina','تفرغ زينة'],
+  'لكصر':['ksar','le ksar','el ksar','لكصر','الكصر'],
+  'تيارت':['teyarett','teyaret','tayaret','تيارت'],
+  'توجنين':['toujounine','toujounin','توجنين'],
+  'عرفات':['arafat','عرفات'],
+  'الميناء':['el mina','mina','الميناء'],
+  'السبخة':['sebkha','sebkhah','السبخة'],
+  'دار النعيم':['dar naim','dar naïm','dar-naim','دار النعيم'],
+  'الرياض':['riyadh','riyad','riad','الرياض']
+};
+async function placeFromOSM(lat, lng) {
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ar,fr&lat=' + lat + '&lon=' + lng;
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = Object.values(data.address || {}).concat(data.display_name || '').join(' | ').toLowerCase();
+    for (const [place, names] of Object.entries(PLACE_NAMES)) if (names.some(n => text.includes(n))) return place;
+    return null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+
+// distance in km between two points
+function km(a, b) {
+  const r = x => x * Math.PI / 180, R = 6371;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtKm = d => d < 1 ? '<1' : (d < 10 ? d.toFixed(1) : Math.round(d));
+
 // recipient -> donor types that can give to them
 const COMPATIBLE = {
   'O-':['O-'], 'O+':['O+','O-'],
@@ -201,9 +292,10 @@ const T = {
     tabFind:'المتبرعون', tabRegister:'سجّل كمتبرع', tabUrgent:'طلبات عاجلة',
     bloodType:'الفصيلة', moughataa:'المقاطعة', allPlaces:'كل المقاطعات', pickPlace:'اختر المقاطعة',
     compat:'احسب أيضاً الفصائل المتوافقة', fullName:'الاسم الكامل', phone:'رقم الهاتف',
-    registerBtn:'سجّلني متبرعاً', units:'عدد الأكياس', hospital:'المستشفى', note:'ملاحظة (اختياري)',
+    registerBtn:'سجّلني متبرعاً', units:'عدد الأكياس', hospital:'المستشفى أو العيادة', pickHospital:'اختر المستشفى أو العيادة', grpH:'مستشفيات', grpC:'عيادات', grpS:'مراكز صحية', otherHospital:'مكان آخر (اكتب اسمه)', otherPh:'اسم المستشفى أو العيادة', note:'ملاحظة (اختياري)',
     newRequest:'أضف طلباً عاجلاً', requestBtn:'انشر الطلب', whatsapp:'واتساب',
-    donorsLabel:'متبرع متاح', inArea:'في هذه المقاطعة', inCity:'في نواكشوط كلها',
+    donorsLabel:'متبرع متاح', inArea:'في هذه المقاطعة', inCity:'في نواكشوط كلها', radius:'المسافة منك',
+    nearLabel:km=>`متبرع متوافق على بعد ${km} كم منك`, away:km=>`📍 على بعد ${km} كم منك`,
     allCity:n=>`و${n} في نواكشوط كلها`,
     ctaRequest:'انشر طلباً عاجلاً ليراه المتبرعون',
     privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، وهم يتواصلون معك.',
@@ -215,15 +307,16 @@ const T = {
     reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
     loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
     errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
-    errPlace:'اختر المقاطعة.', errHospital:'اكتب اسم المستشفى.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
+    errPlace:'اختر المقاطعة.', errHospital:'اختر المستشفى أو اكتب اسمه.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
     units_n:n=>`${n} كيس`, need:'مطلوب' },
   fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
     tabFind:'Donneurs', tabRegister:'Devenir donneur', tabUrgent:'Demandes urgentes',
     bloodType:'Groupe sanguin', moughataa:'Moughataa', allPlaces:'Toutes les moughataas', pickPlace:'Choisir la moughataa',
     compat:'Compter aussi les groupes compatibles', fullName:'Nom complet', phone:'Téléphone',
-    registerBtn:'Je deviens donneur', units:'Poches', hospital:'Hôpital', note:'Note (facultatif)',
+    registerBtn:'Je deviens donneur', units:'Poches', hospital:'Hôpital ou clinique', pickHospital:'Choisir l\'hôpital ou la clinique', grpH:'Hôpitaux', grpC:'Cliniques', grpS:'Centres de santé', otherHospital:'Autre lieu (écrire son nom)', otherPh:'Nom de l\'hôpital ou de la clinique', note:'Note (facultatif)',
     newRequest:'Ajouter une demande urgente', requestBtn:'Publier la demande', whatsapp:'WhatsApp',
-    donorsLabel:'donneur(s) disponible(s)', inArea:'dans cette moughataa', inCity:'dans tout Nouakchott',
+    donorsLabel:'donneur(s) disponible(s)', inArea:'dans cette moughataa', inCity:'dans tout Nouakchott', radius:'Distance',
+    nearLabel:km=>`donneur(s) compatible(s) à moins de ${km} km`, away:km=>`📍 À ${km} km de vous`,
     allCity:n=>`et ${n} dans tout Nouakchott`,
     ctaRequest:'Publier une demande urgente pour les donneurs',
     privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande, ils vous contacteront.',
@@ -235,15 +328,16 @@ const T = {
     reqOk:'Demande publiée. Bon rétablissement au patient.',
     loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:'Non enregistré. Vérifiez votre connexion et réessayez.',
     errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
-    errPlace:'Choisissez la moughataa.', errHospital:'Indiquez le nom de l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
+    errPlace:'Choisissez la moughataa.', errHospital:'Choisissez ou écrivez l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
     units_n:n=>`${n} poche(s)`, need:'Besoin' },
   en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
     tabFind:'Donors', tabRegister:'Become a donor', tabUrgent:'Urgent requests',
     bloodType:'Blood type', moughataa:'District', allPlaces:'All districts', pickPlace:'Choose a district',
     compat:'Also count compatible blood types', fullName:'Full name', phone:'Phone number',
-    registerBtn:'Sign me up as a donor', units:'Units', hospital:'Hospital', note:'Note (optional)',
+    registerBtn:'Sign me up as a donor', units:'Units', hospital:'Hospital or clinic', pickHospital:'Choose the hospital or clinic', grpH:'Hospitals', grpC:'Clinics', grpS:'Health centres', otherHospital:'Another place (type its name)', otherPh:'Hospital or clinic name', note:'Note (optional)',
     newRequest:'Add an urgent request', requestBtn:'Post request', whatsapp:'WhatsApp',
-    donorsLabel:'available donor(s)', inArea:'in this district', inCity:'in all of Nouakchott',
+    donorsLabel:'available donor(s)', inArea:'in this district', inCity:'in all of Nouakchott', radius:'Distance',
+    nearLabel:km=>`compatible donor(s) within ${km} km`, away:km=>`📍 ${km} km from you`,
     allCity:n=>`and ${n} in all of Nouakchott`,
     ctaRequest:'Post an urgent request for donors',
     privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and they will contact you.',
@@ -255,7 +349,7 @@ const T = {
     reqOk:'Request posted. Wishing the patient a quick recovery.',
     loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
     errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
-    errPlace:'Choose a district.', errHospital:'Enter the hospital name.', errDup:'This number is already registered on Qatra.',
+    errPlace:'Choose a district.', errHospital:'Choose or type the hospital.', errDup:'This number is already registered on Qatra.',
     units_n:n=>`${n} unit(s)`, need:'Needs' }
 };
 
@@ -272,8 +366,8 @@ const toWestern = s => {
 };
 
 // remember the language between visits
-function saveLang(l) { try { localStorage.setItem('qatra-lang', l); } catch (e) {} }
-function savedLang() { try { const l = localStorage.getItem('qatra-lang'); return T[l] ? l : null; } catch (e) { return null; } }
+function saveLang(l) { try { localStorage.setItem('qatra-lang-choice', l); } catch (e) {} }
+function savedLang() { try { const l = localStorage.getItem('qatra-lang-choice'); return T[l] ? l : null; } catch (e) { return null; } }
 function browserLang() {
   const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
   for (const l of list) { const c = String(l).slice(0, 2).toLowerCase(); if (T[c]) return c; }
@@ -308,6 +402,16 @@ function setErr(inputId, key) {
 function fillSelects() {
   const u = $('q-units');
   if (!u.options.length) for (let i = 1; i <= 10; i++) { const o = document.createElement('option'); o.value = i; o.textContent = String(i); u.appendChild(o); }
+  const hs = $('q-hospital'), hv = hs.value; hs.innerHTML = '';
+  const first = document.createElement('option'); first.value = ''; first.textContent = t('pickHospital'); hs.appendChild(first);
+  [['h','grpH'],['c','grpC'],['s','grpS']].forEach(([g, key]) => {
+    const og = document.createElement('optgroup'); og.label = t(key);
+    HOSPITALS.filter(h => h[0] === g).forEach(h => { const o = document.createElement('option'); o.value = h[1]; o.textContent = lang === 'ar' ? h[1] : h[2]; og.appendChild(o); });
+    hs.appendChild(og);
+  });
+  const oth = document.createElement('option'); oth.value = OTHER; oth.textContent = t('otherHospital'); hs.appendChild(oth);
+  hs.value = hv || '';
+  $('q-hospital-other').placeholder = t('otherPh');
   document.querySelectorAll('select.types').forEach(sel => {
     const v = sel.value; sel.innerHTML = ''; sel.dir = 'ltr';
     TYPES.forEach(ty => { const o = document.createElement('option'); o.value = ty; o.textContent = ty; o.dir = 'ltr'; sel.appendChild(o); });
@@ -346,14 +450,32 @@ async function countDonors(types, place) {
   return count || 0;
 }
 
+async function nearCount(types, radius) {
+  const { data, error } = await db.rpc('count_donors_near', { p_lat: geo.lat, p_lng: geo.lng, p_km: radius, p_types: types });
+  if (error) throw error;
+  return data || 0;
+}
+
 async function loadCounts() {
   const type = $('f-type').value, place = $('f-place').value;
   const types = $('f-compat').checked ? COMPATIBLE[type] : [type];
+  $('f-radius-box').style.display = geo && !place ? '' : 'none';
   try {
-    const n = await countDonors(types, place);
-    $('f-count').textContent = n;
-    $('f-label').textContent = t('donorsLabel') + ' ' + (place ? t('inArea') : t('inCity'));
-    $('f-hint').textContent = place ? t('allCity')(await countDonors(types, '')) : '';
+    const city = await countDonors(types, '');
+    if (place) {                                   // a district was chosen
+      $('f-count').textContent = await countDonors(types, place);
+      $('f-label').textContent = t('donorsLabel') + ' ' + t('inArea');
+      $('f-hint').textContent = t('allCity')(city);
+    } else if (geo) {                              // by real distance
+      const radius = +$('f-radius').value;
+      $('f-count').textContent = await nearCount(types, radius);
+      $('f-label').textContent = t('nearLabel')(radius);
+      $('f-hint').textContent = t('allCity')(city);
+    } else {                                       // whole city
+      $('f-count').textContent = city;
+      $('f-label').textContent = t('donorsLabel') + ' ' + t('inCity');
+      $('f-hint').textContent = '';
+    }
   } catch (e) {
     console.error(e);
     $('f-count').textContent = '–'; $('f-label').textContent = t('loadErr'); $('f-hint').textContent = '';
@@ -381,7 +503,9 @@ $('r-form').addEventListener('submit', async e => {
   if (!ok) return;
   const btn = e.target.querySelector('button[type=submit]'), msg = $('r-msg');
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
-  const { error } = await db.from('donors').insert({ full_name: name, blood_type: $('r-type').value, moughataa: place, phone });
+  const donor = { full_name: name, blood_type: $('r-type').value, moughataa: place, phone };
+  if (geo) { donor.lat = geo.lat; donor.lng = geo.lng; }
+  const { error } = await db.from('donors').insert(donor);
   btn.disabled = false; btn.textContent = t('registerBtn');
   if (error && error.code === '23505') { setErr('r-phone', 'errDup'); return; }
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
@@ -395,6 +519,8 @@ async function loadRequests() {
   const { data, error } = await db.from('requests').select('*').eq('status', 'open').order('created_at', { ascending:false });
   if (error) { list.appendChild(emptyMsg(t('loadErr'))); console.error(error); return; }
   if (!data.length) { list.appendChild(emptyMsg(t('noRequests'))); return; }
+  const hasPos = r => typeof r.lat === 'number' && typeof r.lng === 'number';
+  if (geo) data.sort((a, b) => (hasPos(a) ? km(geo, a) : 1e9) - (hasPos(b) ? km(geo, b) : 1e9));
   data.forEach(r => {
     const card = document.createElement('div'); card.className = 'card';
     const info = document.createElement('div');
@@ -402,9 +528,13 @@ async function loadRequests() {
     name.appendChild(document.createTextNode(t('need') + ' ')); name.appendChild(typeTag(r.blood_type));
     name.appendChild(document.createTextNode(t('units_n')(r.units)));
     const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = r.hospital + (r.moughataa ? ' — ' + placeName(r.moughataa) : '') + (r.note ? ' · ' + r.note : '');
+    meta.textContent = hospitalLabel(r.hospital) + (r.moughataa ? ' — ' + placeName(r.moughataa) : '') + (r.note ? ' · ' + r.note : '');
     info.append(name, meta);
-    if (typeof r.lat === 'number' && typeof r.lng === 'number') {
+    if (geo && hasPos(r)) {
+      const d = document.createElement('div'); d.className = 'dist'; d.textContent = t('away')(fmtKm(km(geo, r)));
+      info.appendChild(d);
+    }
+    if (hasPos(r)) {
       const a = document.createElement('a'); a.className = 'map'; a.target = '_blank'; a.rel = 'noopener';
       a.href = 'https://www.google.com/maps?q=' + r.lat + ',' + r.lng; a.textContent = t('onMap');
       info.appendChild(a);
@@ -418,13 +548,14 @@ function locate(auto) {
   const m = $('q-geo-msg');
   if (!navigator.geolocation) { if (!auto) m.textContent = t('locErr'); return; }
   if (!auto) m.textContent = t('locating');
-  navigator.geolocation.getCurrentPosition(p => {
+  navigator.geolocation.getCurrentPosition(async p => {
     geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) };
-    const place = nearestPlace(geo.lat, geo.lng);
+    // only trust OpenStreetMap's answer: the old "nearest centre" guess was often wrong
+    const place = await placeFromOSM(geo.lat, geo.lng);
     if (place) {
-      ['f-place', 'r-place', 'q-place'].forEach(id => { if (!$(id).value) $(id).value = place; });
-      loadCounts();
+      ['r-place', 'q-place'].forEach(id => { if (!$(id).value) $(id).value = place; });
     }
+    loadCounts(); loadRequests();
     m.textContent = t('locOk') + (place ? ' — ' + placeName(place) : '');
   }, () => { geo = null; if (!auto) m.textContent = t('locErr'); },
   { enableHighAccuracy:true, timeout:10000, maximumAge:300000 });
@@ -433,7 +564,9 @@ $('q-geo').addEventListener('click', () => locate(false));
 
 $('q-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const hospital = $('q-hospital').value.trim(), phone = toWestern($('q-phone').value), place = $('q-place').value;
+  const choice = $('q-hospital').value;
+  const hospital = choice === OTHER ? $('q-hospital-other').value.trim() : choice;
+  const phone = toWestern($('q-phone').value), place = $('q-place').value;
   $('q-phone').value = phone;
   const ok = [
     setErr('q-hospital', hospital.length >= 2 ? null : 'errHospital'),
@@ -448,12 +581,24 @@ $('q-form').addEventListener('submit', async e => {
     blood_type: $('q-type').value, units: parseInt($('q-units').value, 10) || 1,
     hospital, moughataa: place, contact_phone: phone, note: $('q-note').value.trim() || null
   };
-  if (geo) { row.lat = geo.lat; row.lng = geo.lng; }
+  const hpos = HOSPITALS.find(x => x[1] === hospital);
+  if (hpos && hpos[3] !== undefined) { row.lat = hpos[3]; row.lng = hpos[4]; }
+  else if (geo) { row.lat = geo.lat; row.lng = geo.lng; }
   const { error } = await db.from('requests').insert(row);
   btn.disabled = false; btn.textContent = t('requestBtn');
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
   msg.className = 'msg ok'; msg.textContent = t('reqOk');
-  e.target.reset(); fillSelects(); loadRequests();
+  e.target.reset(); $('q-hospital-other').style.display = 'none'; fillSelects(); loadRequests();
+});
+
+$('q-hospital').addEventListener('change', () => {
+  const v = $('q-hospital').value, other = $('q-hospital-other');
+  other.style.display = v === OTHER ? '' : 'none';
+  if (v === OTHER) other.focus();
+  const h = HOSPITALS.find(x => x[1] === v);
+  const place = HOSPITAL_PLACE[v] || null;
+  if (place) { $('q-place').value = place; $('q-place').classList.remove('invalid'); $('q-place-err').textContent = ''; }
+  $('q-hospital').classList.remove('invalid'); $('q-hospital-err').textContent = '';
 });
 
 // ===== Tabs, language, filters =====
@@ -463,9 +608,9 @@ function showTab(name) {
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
-['f-type','f-place','f-compat'].forEach(id => $(id).addEventListener('change', loadCounts));
+['f-type','f-place','f-compat','f-radius'].forEach(id => $(id).addEventListener('change', loadCounts));
 
-['r-name','r-place','r-phone','q-hospital','q-place','q-phone'].forEach(id =>
+['r-name','r-place','r-phone','q-place','q-phone'].forEach(id =>
   $(id).addEventListener('input', () => { $(id).classList.remove('invalid'); $(id + '-err').textContent = ''; }));
 
 setLang(savedLang() || browserLang());
