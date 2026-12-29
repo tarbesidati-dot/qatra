@@ -94,6 +94,10 @@
   .donor-row .btns { display:flex; gap:6px; }
   .small { font-size:13px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; text-decoration:none; color:var(--ink); white-space:nowrap; }
   .small.done { border-color:#1a7f37; color:#1a7f37; }
+  .admin-card img { width:100%; max-height:280px; object-fit:contain; background:#f3f3f5; border-radius:8px; margin-top:8px; cursor:zoom-in; }
+  .admin-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .btn.green { background:#1a7f37; }
+  .stats { font-size:13px; color:var(--muted); margin-top:6px; }
   .linkbox { direction:ltr; font-size:12px; word-break:break-all; background:var(--bg); border-radius:8px; padding:6px 8px; margin-top:6px; }
 </style>
 </head>
@@ -147,7 +151,7 @@
       <label data-t="fullName"></label><input id="r-name" maxlength="80" autocomplete="name">
       <div class="field-err" id="r-name-err"></div>
       <div class="row">
-        <div><label data-t="bloodType"></label><select id="r-type" class="types"></select></div>
+        <div><label data-t="bloodType"></label><select id="r-type" class="types" data-unknown="1"></select></div>
         <div><label data-t="moughataa"></label><select id="r-place" class="places" data-pick="1"></select>
           <div class="field-err" id="r-place-err"></div></div>
       </div>
@@ -199,6 +203,23 @@
       <p class="msg" id="q-msg"></p>
       <div id="q-link"></div>
     </form>
+  </section>
+  <!-- Admin page: qatra-eta.vercel.app/?admin (only emails listed in admin.admins can use it) -->
+  <section id="admin" class="panel">
+    <div class="box" id="a-login">
+      <strong>دخول المشرف</strong>
+      <label>البريد الإلكتروني</label><input id="a-email" type="email" dir="ltr" autocomplete="username">
+      <label>كلمة السر</label><input id="a-pass" type="password" dir="ltr" autocomplete="current-password">
+      <button type="button" class="btn" id="a-login-btn">دخول</button>
+      <p class="msg" id="a-msg"></p>
+    </div>
+    <div id="a-panel" style="display:none">
+      <div class="admin-top">
+        <strong>الطلبات المفتوحة</strong>
+        <span><button type="button" class="small" id="a-refresh">↻ تحديث</button> <button type="button" class="small" id="a-logout">خروج</button></span>
+      </div>
+      <div id="a-list"></div>
+    </div>
   </section>
 </main>
 <button id="donate-fab" data-t="donateBtn"></button>
@@ -358,6 +379,7 @@ const T = {
     errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
     errPlace:'اختر المقاطعة.', errHospital:'اختر المستشفى أو اكتب اسمه.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
 
+    unknownType:'لا أعرف فصيلتي', unknownCount:n=>`و${n} متبرع لا يعرفون فصيلتهم`, regUnknown:'ستعرف فصيلتك عند أول تبرع، فبنك الدم يفحص كل كيس دم.',
     lastDonation:'آخر مرة تبرعت فيها بالدم (اختياري)',
     lastHint:'اتركه فارغاً إذا لم تتبرع في آخر 3 أشهر. بعد كل تبرع ترتاح 3 أشهر، ولا نعرضك للمحتاجين خلالها.',
     restUntil:d=>`سنعرضك للمحتاجين ابتداءً من ${d}، بعد أن ترتاح من تبرعك الأخير.`,
@@ -401,6 +423,7 @@ const T = {
     errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
     errPlace:'Choisissez la moughataa.', errHospital:'Choisissez ou écrivez l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
 
+    unknownType:'Je ne connais pas mon groupe', unknownCount:n=>`et ${n} donneur(s) qui ne connaissent pas leur groupe`, regUnknown:'Vous connaîtrez votre groupe au premier don : la banque de sang analyse chaque poche.',
     lastDonation:'Dernier don de sang (facultatif)',
     lastHint:'Laissez vide si vous n\'avez pas donné depuis 3 mois. Après chaque don, vous vous reposez 3 mois et n\'êtes pas affiché pendant ce temps.',
     restUntil:d=>`Vous serez visible à partir du ${d}, après le repos de votre dernier don.`,
@@ -444,6 +467,7 @@ const T = {
     errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
     errPlace:'Choose a district.', errHospital:'Choose or type the hospital.', errDup:'This number is already registered on Qatra.',
 
+    unknownType:"I don't know my blood type", unknownCount:n=>`and ${n} donor(s) who don't know their type`, regUnknown:'You will learn your blood type at your first donation: the blood bank tests every bag.',
     lastDonation:'Last time you gave blood (optional)',
     lastHint:'Leave empty if you have not given in the last 3 months. After each donation you rest 3 months and are not shown meanwhile.',
     restUntil:d=>`You will be shown to patients from ${d}, after resting from your last donation.`,
@@ -542,6 +566,7 @@ function fillSelects() {
   document.querySelectorAll('select.types').forEach(sel => {
     const v = sel.value; sel.innerHTML = ''; sel.dir = 'ltr';
     TYPES.forEach(ty => { const o = document.createElement('option'); o.value = ty; o.textContent = ty; o.dir = 'ltr'; sel.appendChild(o); });
+    if (sel.dataset.unknown) { const o = document.createElement('option'); o.value = 'unknown'; o.textContent = t('unknownType'); sel.appendChild(o); }
     if (v) sel.value = v;
   });
   document.querySelectorAll('select.places').forEach(sel => {
@@ -590,6 +615,7 @@ async function loadCounts() {
   $('f-radius-box').style.display = geo && !place ? '' : 'none';
   try {
     const city = await countDonors(types, '');
+    const unknown = await countDonors(['unknown'], place);
     if (place) {                                   // a district was chosen
       $('f-count').textContent = await countDonors(types, place);
       $('f-label').textContent = t('donorsLabel') + ' ' + t('inArea');
@@ -604,6 +630,7 @@ async function loadCounts() {
       $('f-label').textContent = t('donorsLabel') + ' ' + t('inCity');
       $('f-hint').textContent = '';
     }
+    if (unknown) $('f-hint').textContent = ($('f-hint').textContent ? $('f-hint').textContent + ' · ' : '') + t('unknownCount')(unknown);
   } catch (e) {
     console.error(e);
     $('f-count').textContent = '–'; $('f-label').textContent = t('loadErr'); $('f-hint').textContent = '';
@@ -639,7 +666,7 @@ $('r-form').addEventListener('submit', async e => {
   if (error && error.code === '23505') { setErr('r-phone', 'errDup'); showNotify(phone); return; }
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
   store('qatra-me', { name, phone });
-  let text = t('regOk');
+  let text = t('regOk') + (donor.blood_type === 'unknown' ? ' ' + t('regUnknown') : '');
   if (last) {
     const back = new Date(last + 'T12:00:00'); back.setDate(back.getDate() + REST_DAYS);
     if (back > new Date()) text += ' ' + t('restUntil')(fmtDate(back));
@@ -901,6 +928,75 @@ $('q-hospital').addEventListener('change', () => {
   $('q-hospital').classList.remove('invalid'); $('q-hospital-err').textContent = '';
 });
 
+// ===== Admin page (?admin) =====
+const ADMIN = new URLSearchParams(location.search).has('admin');
+async function adminStart() {
+  document.querySelector('.tabs').style.display = 'none'; $('donate-fab').classList.add('hidden');
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'admin'));
+  const { data } = await db.auth.getSession();
+  if (data && data.session) adminLoad(); else { $('a-login').style.display = ''; $('a-panel').style.display = 'none'; }
+}
+$('a-login-btn').addEventListener('click', async () => {
+  const b = $('a-login-btn'), m = $('a-msg'); b.disabled = true; m.textContent = '';
+  const { error } = await db.auth.signInWithPassword({ email: $('a-email').value.trim(), password: $('a-pass').value });
+  b.disabled = false; $('a-pass').value = '';
+  if (error) { m.className = 'msg err'; m.textContent = 'البريد أو كلمة السر غير صحيحة.'; return; }
+  adminLoad();
+});
+$('a-logout').addEventListener('click', async () => { await db.auth.signOut(); adminStart(); });
+$('a-refresh').addEventListener('click', () => adminLoad());
+
+async function adminLoad() {
+  $('a-login').style.display = 'none'; $('a-panel').style.display = '';
+  const list = $('a-list'); list.replaceChildren(emptyMsg('...'));
+  const { data, error } = await db.rpc('admin_requests');
+  if (error) {
+    if (error.code === '42501') { list.replaceChildren(emptyMsg('هذا الحساب ليس مشرفاً.')); return; }
+    list.replaceChildren(emptyMsg(t('loadErr'))); console.error(error); return;
+  }
+  if (!data.length) { list.replaceChildren(emptyMsg('لا توجد طلبات مفتوحة.')); return; }
+  list.replaceChildren(...data.map(adminCard));
+}
+
+function adminCard(r) {
+  const c = el('div', 'box admin-card');
+  const h = el('div', 'name'); h.appendChild(document.createTextNode('مطلوب ')); h.appendChild(typeTag(r.blood_type));
+  h.appendChild(document.createTextNode(r.units + ' كيس')); h.appendChild(badge(r));
+  const when = new Date(r.created_at).toLocaleString('ar-u-nu-latn', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  c.append(h, el('div', 'meta', r.hospital + (r.moughataa ? ' — ' + r.moughataa : '') + ' · ' + when));
+  if (r.note) c.appendChild(el('div', 'meta', '📝 ' + r.note));
+  const ph = el('div', 'donor-row'), num = el('bdi', 'name', r.contact_phone); num.dir = 'ltr';
+  const btns = el('div', 'btns');
+  const call = el('a', 'small', t('call')); call.href = 'tel:+222' + r.contact_phone;
+  const wa = el('a', 'small', t('whatsapp')); wa.href = 'https://wa.me/222' + r.contact_phone; wa.target = '_blank'; wa.rel = 'noopener';
+  btns.append(call, wa); ph.append(num, btns); c.appendChild(ph);
+  c.appendChild(el('div', 'stats', `متبرعون متوافقون: ${r.donors} · لا يعرفون فصيلتهم: ${r.unknown} · قالوا «أستطيع»: ${r.answers}`));
+  if (r.has_proof) {
+    const img = el('img'); img.alt = 'صورة الورقة'; c.appendChild(img);
+    db.storage.from('proofs').createSignedUrl(r.proof_path, 3600).then(({ data, error }) => {
+      if (error || !data) { img.replaceWith(el('div', 'hint', 'تعذّر فتح الصورة.')); return; }
+      img.src = data.signedUrl; img.addEventListener('click', () => window.open(data.signedUrl, '_blank'));
+    });
+  } else c.appendChild(el('div', 'hint', 'لا توجد صورة. اتصل بصاحب الطلب للتأكد قبل التوثيق.'));
+  const v = el('button', r.verified ? 'btn-light' : 'btn green', r.verified ? 'إلغاء التوثيق' : '✓ وثّق الطلب (يُنبَّه المتبرعون)'); v.type = 'button';
+  v.addEventListener('click', async () => {
+    v.disabled = true;
+    const { error } = await db.rpc('admin_set_verified', { p_id: r.id, p_value: !r.verified });
+    if (error) { v.disabled = false; console.error(error); return; }
+    adminLoad();
+  });
+  const close = el('button', 'btn-light', 'إغلاق الطلب'); close.type = 'button';
+  close.addEventListener('click', async () => {
+    if (!close.dataset.sure) { close.dataset.sure = '1'; close.textContent = 'اضغط مرة أخرى للتأكيد'; return; }
+    close.disabled = true;
+    const { error } = await db.rpc('admin_close', { p_id: r.id });
+    if (error) { close.disabled = false; console.error(error); return; }
+    adminLoad();
+  });
+  c.append(v, close);
+  return c;
+}
+
 // photo button in the app's language (the browser's own button shows its language)
 function showProof() {
   const f = $('q-proof').files[0], box = $('q-proof-show');
@@ -938,8 +1034,8 @@ document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click'
 })();
 $('r-last').max = todayISO();
 
-setLang(savedLang() || browserLang());
-locate(true);   // ask for the location once, on arrival
+setLang(ADMIN ? 'ar' : (savedLang() || browserLang()));
+if (ADMIN) adminStart(); else locate(true);   // ask for the location once, on arrival
 </script>
 </body>
 </html>
