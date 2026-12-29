@@ -946,8 +946,18 @@ $('a-login-btn').addEventListener('click', async () => {
 $('a-logout').addEventListener('click', async () => { await db.auth.signOut(); adminStart(); });
 $('a-refresh').addEventListener('click', () => adminLoad());
 
+// photos of closed requests are deleted (patients' privacy)
+async function cleanProofs() {
+  const { data, error } = await db.rpc('admin_old_proofs');
+  if (error || !data || !data.length) return;
+  const rm = await db.storage.from('proofs').remove(data);
+  if (rm.error) { console.error(rm.error); return; }
+  await db.rpc('admin_forget_proofs', { p_paths: data });
+}
+
 async function adminLoad() {
   $('a-login').style.display = 'none'; $('a-panel').style.display = '';
+  await cleanProofs();
   const list = $('a-list'); list.replaceChildren(emptyMsg('...'));
   const { data, error } = await db.rpc('admin_requests');
   if (error) {
