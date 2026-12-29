@@ -11,6 +11,8 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || '/';
+  // a link outside Qatra (admin alert to Supabase) opens in a new tab
+  if (new URL(url, self.location.origin).origin !== self.location.origin) { e.waitUntil(clients.openWindow(url)); return; }
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) if ('focus' in c) { c.navigate(url); return c.focus(); }
     return clients.openWindow(url);
