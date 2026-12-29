@@ -71,6 +71,12 @@
   .type { display:inline-block; background:var(--red-soft); color:var(--red); font-weight:800; border-radius:6px; padding:2px 8px; margin-inline-end:6px; }
   .wa { background:#25d366; color:#fff; text-decoration:none; padding:8px 12px; border-radius:8px; font-size:14px; font-weight:700; white-space:nowrap; }
   .msg { margin-top:10px; font-size:14px; }
+  main { padding-bottom:90px; }
+  #donate-fab { position:fixed; left:50%; transform:translateX(-50%); bottom:14px; width:calc(100% - 32px); max-width:688px;
+    padding:15px; background:var(--red); color:#fff; border:0; border-radius:14px; font-size:17px; font-weight:800;
+    box-shadow:0 6px 18px rgba(200,16,46,.35); cursor:pointer; z-index:50; }
+  #donate-fab.hidden { display:none; }
+  .back { background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:0 0 10px; }
   .ok { color:#1a7f37; } .err { color:var(--red); }
   .empty { text-align:center; color:var(--muted); padding:18px; }
 </style>
@@ -92,13 +98,12 @@
 
 <main>
   <div class="tabs">
-    <button data-tab="find" class="on" data-t="tabFind"></button>
-    <button data-tab="register" data-t="tabRegister"></button>
-    <button data-tab="urgent" data-t="tabUrgent"></button>
+    <button data-tab="urgent" class="on" data-t="tabUrgent"></button>
+    <button data-tab="find" data-t="tabFind"></button>
   </div>
 
   <!-- 1. Available donors (counts only: no names, no phone numbers) -->
-  <section id="find" class="panel on">
+  <section id="find" class="panel">
     <div class="box">
       <div class="row">
         <div><label data-t="bloodType"></label><select id="f-type" class="types"></select></div>
@@ -121,6 +126,7 @@
 
   <!-- 2. Register as a donor -->
   <section id="register" class="panel">
+    <button type="button" class="back" id="r-back" data-t="back"></button>
     <form class="box" id="r-form" novalidate>
       <label data-t="fullName"></label><input id="r-name" maxlength="80" autocomplete="name">
       <div class="field-err" id="r-name-err"></div>
@@ -140,7 +146,7 @@
   </section>
 
   <!-- 3. Urgent requests -->
-  <section id="urgent" class="panel">
+  <section id="urgent" class="panel on">
     <div id="u-list"></div>
     <form class="box" id="q-form" novalidate>
       <strong data-t="newRequest"></strong>
@@ -163,6 +169,7 @@
     </form>
   </section>
 </main>
+<button id="donate-fab" data-t="donateBtn"></button>
 
 <script>
 // ===== Supabase keys (publishable key only, never the secret key) =====
@@ -291,15 +298,15 @@ const COMPATIBLE = {
 
 const T = {
   ar: { title:'قطرة', tagline:'قطرة منك، حياة لغيرك — نواكشوط',
-    tabFind:'المتبرعون', tabRegister:'سجّل كمتبرع', tabUrgent:'طلبات عاجلة',
+    tabFind:'المتبرعون', donateBtn:'🩸 تبرّع بالدم', back:'→ رجوع إلى الطلبات', tabRegister:'سجّل كمتبرع', tabUrgent:'الطلبات',
     bloodType:'الفصيلة', moughataa:'المقاطعة', allPlaces:'كل المقاطعات', pickPlace:'اختر المقاطعة',
     compat:'احسب أيضاً الفصائل المتوافقة', fullName:'الاسم الكامل', phone:'رقم الهاتف',
     registerBtn:'سجّلني متبرعاً', units:'عدد الأكياس', hospital:'المستشفى أو العيادة', pickHospital:'اختر المستشفى أو العيادة', grpH:'مستشفيات', grpC:'عيادات', grpS:'مراكز صحية', otherHospital:'مكان آخر (اكتب اسمه)', otherPh:'اسم المستشفى أو العيادة', note:'ملاحظة (اختياري)',
-    newRequest:'أضف طلباً عاجلاً', requestBtn:'انشر الطلب', whatsapp:'واتساب',
+    newRequest:'أضف طلباً', requestBtn:'انشر الطلب', whatsapp:'واتساب',
     donorsLabel:'متبرع متاح', inArea:'في هذه المقاطعة', inCity:'في نواكشوط كلها', radius:'المسافة منك',
     nearLabel:km=>`متبرع متوافق على بعد ${km} كم منك`, away:km=>`📍 على بعد ${km} كم منك`,
     allCity:n=>`و${n} في نواكشوط كلها`,
-    ctaRequest:'انشر طلباً عاجلاً ليراه المتبرعون',
+    ctaRequest:'انشر طلباً ليراه المتبرعون',
     privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، وهم يتواصلون معك.',
     regPrivacy:'🔒 رقمك لا يظهر لأحد.',
     addLocation:'📍 حدّث موقعي', locOk:'✓ تم تحديد الموقع', locErr:'تعذّر تحديد الموقع. اكتب المستشفى والمقاطعة فقط.',
@@ -309,7 +316,7 @@ const T = {
     helpOther:'الموقع غير مسموح. اسمح للموقع من إعدادات المتصفح، ثم أعد المحاولة.',
     gpsOff:'لم نستطع تحديد موقعك. فعّل GPS في الهاتف وحاول مجدداً.',
     inApp:'افتح الرابط في Chrome أو Safari لتحديد موقعك.', onMap:'📍 الموقع على الخريطة',
-    noRequests:'لا توجد طلبات عاجلة الآن، الحمد لله.', saving:'جارٍ الحفظ...',
+    noRequests:'لا توجد طلبات الآن، الحمد لله.', saving:'جارٍ الحفظ...',
     regOk:'جزاكم الله خيراً، يثبت الله لنا ولكم الأجر! أصبحت متبرعاً في قطرة.',
     reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
     loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
@@ -317,15 +324,15 @@ const T = {
     errPlace:'اختر المقاطعة.', errHospital:'اختر المستشفى أو اكتب اسمه.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
     units_n:n=>`${n} كيس`, need:'مطلوب' },
   fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
-    tabFind:'Donneurs', tabRegister:'Devenir donneur', tabUrgent:'Demandes urgentes',
+    tabFind:'Donneurs', donateBtn:'🩸 Donner mon sang', back:'← Retour aux demandes', tabRegister:'Devenir donneur', tabUrgent:'Demandes',
     bloodType:'Groupe sanguin', moughataa:'Moughataa', allPlaces:'Toutes les moughataas', pickPlace:'Choisir la moughataa',
     compat:'Compter aussi les groupes compatibles', fullName:'Nom complet', phone:'Téléphone',
     registerBtn:'Je deviens donneur', units:'Poches', hospital:'Hôpital ou clinique', pickHospital:'Choisir l\'hôpital ou la clinique', grpH:'Hôpitaux', grpC:'Cliniques', grpS:'Centres de santé', otherHospital:'Autre lieu (écrire son nom)', otherPh:'Nom de l\'hôpital ou de la clinique', note:'Note (facultatif)',
-    newRequest:'Ajouter une demande urgente', requestBtn:'Publier la demande', whatsapp:'WhatsApp',
+    newRequest:'Ajouter une demande', requestBtn:'Publier la demande', whatsapp:'WhatsApp',
     donorsLabel:'donneur(s) disponible(s)', inArea:'dans cette moughataa', inCity:'dans tout Nouakchott', radius:'Distance',
     nearLabel:km=>`donneur(s) compatible(s) à moins de ${km} km`, away:km=>`📍 À ${km} km de vous`,
     allCity:n=>`et ${n} dans tout Nouakchott`,
-    ctaRequest:'Publier une demande urgente pour les donneurs',
+    ctaRequest:'Publier une demande pour les donneurs',
     privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande, ils vous contacteront.',
     regPrivacy:'🔒 Votre numéro n\'est visible par personne.',
     addLocation:'📍 Mettre à jour ma position', locOk:'✓ Position ajoutée', locErr:'Position introuvable. Indiquez seulement l\'hôpital et la moughataa.',
@@ -335,7 +342,7 @@ const T = {
     helpOther:'Position refusée. Autorisez-la dans les réglages du navigateur, puis réessayez.',
     gpsOff:'Position introuvable. Activez le GPS et réessayez.',
     inApp:'Ouvrez le lien dans Chrome ou Safari pour utiliser votre position.', onMap:'📍 Voir sur la carte',
-    noRequests:'Aucune demande urgente pour le moment.', saving:'Enregistrement...',
+    noRequests:'Aucune demande pour le moment.', saving:'Enregistrement...',
     regOk:'Merci, qu\'Allah vous récompense ! Vous êtes maintenant donneur sur Qatra.',
     reqOk:'Demande publiée. Bon rétablissement au patient.',
     loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:'Non enregistré. Vérifiez votre connexion et réessayez.',
@@ -343,15 +350,15 @@ const T = {
     errPlace:'Choisissez la moughataa.', errHospital:'Choisissez ou écrivez l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
     units_n:n=>`${n} poche(s)`, need:'Besoin' },
   en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
-    tabFind:'Donors', tabRegister:'Become a donor', tabUrgent:'Urgent requests',
+    tabFind:'Donors', donateBtn:'🩸 Donate blood', back:'← Back to requests', tabRegister:'Become a donor', tabUrgent:'Requests',
     bloodType:'Blood type', moughataa:'District', allPlaces:'All districts', pickPlace:'Choose a district',
     compat:'Also count compatible blood types', fullName:'Full name', phone:'Phone number',
     registerBtn:'Sign me up as a donor', units:'Units', hospital:'Hospital or clinic', pickHospital:'Choose the hospital or clinic', grpH:'Hospitals', grpC:'Clinics', grpS:'Health centres', otherHospital:'Another place (type its name)', otherPh:'Hospital or clinic name', note:'Note (optional)',
-    newRequest:'Add an urgent request', requestBtn:'Post request', whatsapp:'WhatsApp',
+    newRequest:'Add a request', requestBtn:'Post request', whatsapp:'WhatsApp',
     donorsLabel:'available donor(s)', inArea:'in this district', inCity:'in all of Nouakchott', radius:'Distance',
     nearLabel:km=>`compatible donor(s) within ${km} km`, away:km=>`📍 ${km} km from you`,
     allCity:n=>`and ${n} in all of Nouakchott`,
-    ctaRequest:'Post an urgent request for donors',
+    ctaRequest:'Post a request for donors',
     privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and they will contact you.',
     regPrivacy:'🔒 Nobody can see your number.',
     addLocation:'📍 Update my location', locOk:'✓ Location added', locErr:"Couldn't get your location. Just enter the hospital and district.",
@@ -361,7 +368,7 @@ const T = {
     helpOther:'Location is blocked. Allow it in your browser settings, then try again.',
     gpsOff:"Couldn't find your location. Turn on GPS and try again.",
     inApp:'Open the link in Chrome or Safari to use your location.', onMap:'📍 See on the map',
-    noRequests:'No urgent requests right now.', saving:'Saving...',
+    noRequests:'No requests right now.', saving:'Saving...',
     regOk:'Thank you, may God reward you! You are now a Qatra donor.',
     reqOk:'Request posted. Wishing the patient a quick recovery.',
     loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
@@ -631,7 +638,11 @@ $('q-hospital').addEventListener('change', () => {
 function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === name));
+  $('donate-fab').classList.toggle('hidden', name === 'register');
+  window.scrollTo(0, 0);
 }
+$('donate-fab').addEventListener('click', () => showTab('register'));
+$('r-back').addEventListener('click', () => showTab('urgent'));
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
 ['f-type','f-place','f-compat','f-radius'].forEach(id => $(id).addEventListener('change', loadCounts));
