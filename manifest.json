@@ -1,0 +1,15 @@
+{
+  "name": "قطرة / Qatra",
+  "short_name": "قطرة",
+  "description": "التبرع بالدم في نواكشوط",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#c8102e",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

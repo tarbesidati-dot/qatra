@@ -11,6 +11,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
 
 <!-- Open Graph (WhatsApp, Facebook, LinkedIn...) -->
 <meta property="og:type" content="website">
@@ -79,6 +80,21 @@
   .back { background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:0 0 10px; }
   .ok { color:#1a7f37; } .err { color:var(--red); }
   .empty { text-align:center; color:var(--muted); padding:18px; }
+  .card { flex-wrap:wrap; }
+  .actions { display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+  .give { background:var(--red); color:#fff; border:0; padding:8px 12px; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .give:disabled { opacity:.6; }
+  .resp { width:100%; border-top:1px solid var(--line); padding-top:8px; }
+  .resp .btn { margin-top:10px; padding:10px; font-size:15px; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; border-radius:6px; padding:1px 7px; margin-inline-start:6px; vertical-align:middle; }
+  .badge.v { background:#e6f4ea; color:#1a7f37; } .badge.p { background:#fff4e0; color:#9a6700; } .badge.n { background:#f0f0f2; color:var(--muted); }
+  .mine { border:2px solid var(--red); }
+  .mine h3 { margin:0 0 6px; font-size:15px; }
+  .donor-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .donor-row .btns { display:flex; gap:6px; }
+  .small { font-size:13px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; text-decoration:none; color:var(--ink); white-space:nowrap; }
+  .small.done { border-color:#1a7f37; color:#1a7f37; }
+  .linkbox { direction:ltr; font-size:12px; word-break:break-all; background:var(--bg); border-radius:8px; padding:6px 8px; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -139,14 +155,21 @@
       <div class="hint" id="r-geo-msg"></div>
       <label data-t="phone"></label><input id="r-phone" inputmode="tel" maxlength="16" lang="en" dir="ltr" placeholder="22000000" autocomplete="tel">
       <div class="field-err" id="r-phone-err"></div>
+      <label data-t="lastDonation"></label><input type="date" id="r-last" lang="en" dir="ltr">
+      <div class="hint" data-t="lastHint"></div>
       <button class="btn" type="submit" data-t="registerBtn"></button>
       <p class="msg" id="r-msg"></p>
+      <div id="r-notify" style="display:none">
+        <button type="button" class="btn-light" id="r-notify-btn" data-t="notifyBtn"></button>
+        <div class="hint" id="r-notify-msg"></div>
+      </div>
       <p class="privacy" data-t="regPrivacy"></p>
     </form>
   </section>
 
   <!-- 3. Urgent requests -->
   <section id="urgent" class="panel on">
+    <div id="my-list"></div>
     <div id="u-list"></div>
     <form class="box" id="q-form" novalidate>
       <strong data-t="newRequest"></strong>
@@ -164,8 +187,17 @@
       <label data-t="phone"></label><input id="q-phone" inputmode="tel" maxlength="16" lang="en" dir="ltr" placeholder="22000000">
       <div class="field-err" id="q-phone-err"></div>
       <label data-t="note"></label><textarea id="q-note" rows="2" maxlength="200"></textarea>
+      <label data-t="proof"></label>
+      <input type="file" id="q-proof" accept="image/*" style="display:none">
+      <button type="button" class="btn-light" id="q-proof-btn" data-t="proofBtn"></button>
+      <div id="q-proof-show" style="display:none;align-items:center;gap:10px;margin-top:8px">
+        <img id="q-proof-img" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
+        <span class="ok" data-t="proofOk"></span>
+      </div>
+      <div class="hint" data-t="proofHint"></div>
       <button class="btn" type="submit" data-t="requestBtn"></button>
       <p class="msg" id="q-msg"></p>
+      <div id="q-link"></div>
     </form>
   </section>
 </main>
@@ -179,6 +211,9 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const TYPES = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 const PHONE_RE = /^[234][0-9]{7}$/;   // Mauritanian mobile: 8 digits, starts with 2, 3 or 4
+const REST_DAYS = 90;                  // a donor rests this many days after giving blood
+const APP_URL = 'https://qatra-eta.vercel.app/';
+const VAPID_PUBLIC = 'BOKvytMeJ8eszfJ00gG85S8Dbaca-9otQany7Us5a4en6lisAGeIE3Pxbvjo9zN_Nh_BxfPME8hEwLosSlHnwNU';   // public key for notifications (the private one lives only in Supabase)
 
 // [stored value in Arabic, Latin name]
 const PLACES = [
@@ -307,7 +342,7 @@ const T = {
     nearLabel:km=>`متبرع متوافق على بعد ${km} كم منك`, away:km=>`📍 على بعد ${km} كم منك`,
     allCity:n=>`و${n} في نواكشوط كلها`,
     ctaRequest:'انشر طلباً ليراه المتبرعون',
-    privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، وهم يتواصلون معك.',
+    privacy:'🔒 لحماية المتبرعين، لا نعرض أسماءهم ولا أرقامهم. انشر طلبك، والمستعدون منهم يرسلون لك أرقامهم.',
     regPrivacy:'🔒 رقمك لا يظهر لأحد.',
     addLocation:'📍 حدّث موقعي', locOk:'✓ تم تحديد الموقع', locErr:'تعذّر تحديد الموقع. اكتب المستشفى والمقاطعة فقط.',
     locating:'جارٍ تحديد الموقع...', useLocation:'📍 استخدم موقعي لتحديد مقاطعتي',
@@ -318,10 +353,27 @@ const T = {
     inApp:'افتح الرابط في Chrome أو Safari لتحديد موقعك.', onMap:'📍 الموقع على الخريطة',
     noRequests:'لا توجد طلبات الآن، الحمد لله.', saving:'جارٍ الحفظ...',
     regOk:'جزاكم الله خيراً، يثبت الله لنا ولكم الأجر! أصبحت متبرعاً في قطرة.',
-    reqOk:'نُشر الطلب. نتمنى الشفاء للمريض.',
+    reqOk:'نُشر الطلب. نتمنى الشفاء للمريض. رقمك لا يظهر لأحد، والمتبرعون المستعدون تجدهم في «طلبك» أعلى الصفحة.',
     loadErr:'تعذّر التحميل. تحقق من الإنترنت.', saveErr:'لم يُحفظ. تحقق من الإنترنت وحاول مجدداً.',
     errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
     errPlace:'اختر المقاطعة.', errHospital:'اختر المستشفى أو اكتب اسمه.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
+
+    lastDonation:'آخر مرة تبرعت فيها بالدم (اختياري)',
+    lastHint:'اتركه فارغاً إذا لم تتبرع في آخر 3 أشهر. بعد كل تبرع ترتاح 3 أشهر، ولا نعرضك للمحتاجين خلالها.',
+    restUntil:d=>`سنعرضك للمحتاجين ابتداءً من ${d}، بعد أن ترتاح من تبرعك الأخير.`,
+    notifyBtn:'🔔 نبّهني عند وجود طلب يناسب فصيلتي', pushOk:'✓ ستصلك التنبيهات على هذا الهاتف.',
+    pushDenied:'لم تسمح بالتنبيهات. اسمح بها من إعدادات المتصفح، ثم اضغط الزر مجدداً.',
+    iosHome:'على الآيفون: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»، وافتح قطرة من هناك، ثم اضغط هذا الزر مرة أخرى.',
+    noPush:'هذا المتصفح لا يدعم التنبيهات. جرّب Chrome.',
+    proof:'صورة ورقة طلب الدم من المستشفى', proofBtn:'📷 أضف صورة الورقة', proofOk:'✓ تم اختيار الصورة', proofChange:'📷 غيّر الصورة', proofHint:'🔒 لا يراها إلا فريق قطرة. الطلب الذي معه صورة يصبح «موثّقاً» بعد المراجعة.',
+    uploadErr:'لم نستطع رفع الصورة، فنُشر الطلب بلا صورة.',
+    verified:'✓ موثّق', pending:'⏳ قيد التحقق', unverified:'غير موثّق',
+    canGive:'🙋 أستطيع التبرع', respSend:'أرسل رقمي لأهل المريض', respHint:'🔒 رقمك يصل إلى أهل المريض فقط، ليتصلوا بك.',
+    respOk:'جزاك الله خيراً! وصل رقمك إلى أهل المريض، وسيتصلون بك.', respDup:'أرسلت رقمك لهذا الطلب من قبل. سيتصلون بك.',
+    saveLink:'احفظ هذا الرابط: به ترى من يستطيع التبرع، ولو من هاتف آخر.', sendToMe:'📩 أرسل الرابط لنفسي على واتساب',
+    myReq:'طلبك', answered:n=>`عدد من قالوا «أستطيع التبرع»: ${n}`, noAnswer:'لم يرد أحد بعد. شارك الطلب مع معارفك.',
+    call:'📞 اتصال', markGave:'✓ تبرّع', gave:'✓ تبرّع، جزاه الله خيراً',
+    closeBtn:'✓ حصلنا على الدم، أغلق الطلب', closeConfirm:'اضغط مرة أخرى للتأكيد', closed:'أُغلق الطلب. الحمد لله على السلامة.',
     units_n:n=>`${n} كيس`, need:'مطلوب' },
   fr: { title:'Qatra', tagline:'Une goutte de vous, une vie pour un autre — Nouakchott',
     tabFind:'Donneurs', donateBtn:'🩸 Donner mon sang', back:'← Retour aux demandes', tabRegister:'Devenir donneur', tabUrgent:'Demandes',
@@ -333,7 +385,7 @@ const T = {
     nearLabel:km=>`donneur(s) compatible(s) à moins de ${km} km`, away:km=>`📍 À ${km} km de vous`,
     allCity:n=>`et ${n} dans tout Nouakchott`,
     ctaRequest:'Publier une demande pour les donneurs',
-    privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande, ils vous contacteront.',
+    privacy:'🔒 Pour protéger les donneurs, leurs noms et numéros ne sont pas affichés. Publiez votre demande : ceux qui peuvent donner vous enverront leur numéro.',
     regPrivacy:'🔒 Votre numéro n\'est visible par personne.',
     addLocation:'📍 Mettre à jour ma position', locOk:'✓ Position ajoutée', locErr:'Position introuvable. Indiquez seulement l\'hôpital et la moughataa.',
     locating:'Localisation...', useLocation:'📍 Utiliser ma position pour ma moughataa',
@@ -344,10 +396,27 @@ const T = {
     inApp:'Ouvrez le lien dans Chrome ou Safari pour utiliser votre position.', onMap:'📍 Voir sur la carte',
     noRequests:'Aucune demande pour le moment.', saving:'Enregistrement...',
     regOk:'Merci, qu\'Allah vous récompense ! Vous êtes maintenant donneur sur Qatra.',
-    reqOk:'Demande publiée. Bon rétablissement au patient.',
+    reqOk:'Demande publiée. Bon rétablissement au patient. Votre numéro reste caché ; les donneurs qui répondent apparaissent dans « Votre demande » en haut.',
     loadErr:'Chargement impossible. Vérifiez votre connexion.', saveErr:'Non enregistré. Vérifiez votre connexion et réessayez.',
     errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
     errPlace:'Choisissez la moughataa.', errHospital:'Choisissez ou écrivez l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
+
+    lastDonation:'Dernier don de sang (facultatif)',
+    lastHint:'Laissez vide si vous n\'avez pas donné depuis 3 mois. Après chaque don, vous vous reposez 3 mois et n\'êtes pas affiché pendant ce temps.',
+    restUntil:d=>`Vous serez visible à partir du ${d}, après le repos de votre dernier don.`,
+    notifyBtn:'🔔 Me prévenir quand mon groupe est demandé', pushOk:'✓ Vous recevrez les alertes sur ce téléphone.',
+    pushDenied:'Les notifications sont refusées. Autorisez-les dans les réglages du navigateur, puis réessayez.',
+    iosHome:'Sur iPhone : touchez Partager ⬆️ puis « Sur l\'écran d\'accueil », ouvrez Qatra depuis l\'icône, puis touchez ce bouton à nouveau.',
+    noPush:'Ce navigateur ne gère pas les notifications. Essayez Chrome.',
+    proof:'Photo de la demande de sang de l\'hôpital', proofBtn:'📷 Ajouter la photo', proofOk:'✓ Photo choisie', proofChange:'📷 Changer la photo', proofHint:'🔒 Visible seulement par l\'équipe Qatra. Une demande avec photo devient « vérifiée » après contrôle.',
+    uploadErr:'La photo n\'a pas pu être envoyée : demande publiée sans photo.',
+    verified:'✓ Vérifiée', pending:'⏳ En vérification', unverified:'Non vérifiée',
+    canGive:'🙋 Je peux donner', respSend:'Envoyer mon numéro à la famille', respHint:'🔒 Votre numéro est envoyé seulement à la famille du patient.',
+    respOk:'Merci, qu\'Allah vous récompense ! La famille a reçu votre numéro et vous appellera.', respDup:'Vous avez déjà envoyé votre numéro pour cette demande.',
+    saveLink:'Gardez ce lien : il vous montre qui peut donner, même depuis un autre téléphone.', sendToMe:'📩 M\'envoyer le lien sur WhatsApp',
+    myReq:'Votre demande', answered:n=>`Donneurs qui ont répondu « je peux donner » : ${n}`, noAnswer:'Pas encore de réponse. Partagez la demande autour de vous.',
+    call:'📞 Appeler', markGave:'✓ A donné', gave:'✓ A donné, merci à lui',
+    closeBtn:'✓ Nous avons le sang, fermer la demande', closeConfirm:'Touchez encore pour confirmer', closed:'Demande fermée. Bon rétablissement.',
     units_n:n=>`${n} poche(s)`, need:'Besoin' },
   en: { title:'Qatra', tagline:'A drop from you, a life for someone else — Nouakchott',
     tabFind:'Donors', donateBtn:'🩸 Donate blood', back:'← Back to requests', tabRegister:'Become a donor', tabUrgent:'Requests',
@@ -359,7 +428,7 @@ const T = {
     nearLabel:km=>`compatible donor(s) within ${km} km`, away:km=>`📍 ${km} km from you`,
     allCity:n=>`and ${n} in all of Nouakchott`,
     ctaRequest:'Post a request for donors',
-    privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and they will contact you.',
+    privacy:'🔒 To protect donors, their names and numbers are never shown. Post your request and those who can donate will send you their number.',
     regPrivacy:'🔒 Nobody can see your number.',
     addLocation:'📍 Update my location', locOk:'✓ Location added', locErr:"Couldn't get your location. Just enter the hospital and district.",
     locating:'Getting location...', useLocation:'📍 Use my location for my district',
@@ -370,10 +439,27 @@ const T = {
     inApp:'Open the link in Chrome or Safari to use your location.', onMap:'📍 See on the map',
     noRequests:'No requests right now.', saving:'Saving...',
     regOk:'Thank you, may God reward you! You are now a Qatra donor.',
-    reqOk:'Request posted. Wishing the patient a quick recovery.',
+    reqOk:'Request posted. Wishing the patient a quick recovery. Your number stays hidden; donors who answer appear in "Your request" at the top.',
     loadErr:"Couldn't load. Check your connection.", saveErr:"Couldn't save. Check your connection and try again.",
     errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
     errPlace:'Choose a district.', errHospital:'Choose or type the hospital.', errDup:'This number is already registered on Qatra.',
+
+    lastDonation:'Last time you gave blood (optional)',
+    lastHint:'Leave empty if you have not given in the last 3 months. After each donation you rest 3 months and are not shown meanwhile.',
+    restUntil:d=>`You will be shown to patients from ${d}, after resting from your last donation.`,
+    notifyBtn:'🔔 Alert me when my blood type is needed', pushOk:'✓ You will get alerts on this phone.',
+    pushDenied:'Notifications are blocked. Allow them in your browser settings, then tap again.',
+    iosHome:'On iPhone: tap Share ⬆️ then "Add to Home Screen", open Qatra from that icon, then tap this button again.',
+    noPush:'This browser does not support notifications. Try Chrome.',
+    proof:'Photo of the hospital\'s blood request form', proofBtn:'📷 Add the photo', proofOk:'✓ Photo selected', proofChange:'📷 Change the photo', proofHint:'🔒 Only the Qatra team can see it. A request with a photo becomes "verified" after review.',
+    uploadErr:'The photo could not be sent, so the request was posted without it.',
+    verified:'✓ Verified', pending:'⏳ Being checked', unverified:'Not verified',
+    canGive:'🙋 I can donate', respSend:'Send my number to the family', respHint:'🔒 Only the patient\'s family receives your number.',
+    respOk:'Thank you, may God reward you! The family has your number and will call you.', respDup:'You already sent your number for this request.',
+    saveLink:'Keep this link: it shows who can donate, even from another phone.', sendToMe:'📩 Send the link to myself on WhatsApp',
+    myReq:'Your request', answered:n=>`Donors who said "I can donate": ${n}`, noAnswer:'No answer yet. Share the request with people you know.',
+    call:'📞 Call', markGave:'✓ Donated', gave:'✓ Donated, thank them',
+    closeBtn:'✓ We have the blood, close the request', closeConfirm:'Tap again to confirm', closed:'Request closed. Wishing a quick recovery.',
     units_n:n=>`${n} unit(s)`, need:'Needs' }
 };
 
@@ -411,6 +497,23 @@ function whatsapp(phone) {
   a.href = 'https://wa.me/222' + String(phone).replace(/\D/g, '');
   a.textContent = t('whatsapp');
   return a;
+}
+
+// small storage helpers (the app still works if the browser blocks storage)
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() :
+  ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+const me = () => load('qatra-me', {});          // name and phone typed on this phone, to fill forms faster
+const myTokens = () => load('qatra-my-requests', []);
+const requestLink = token => APP_URL + '?r=' + token;
+const fmtDate = d => d.toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : lang === 'fr' ? 'fr-FR' : 'en-GB', { day:'numeric', month:'long', year:'numeric' });
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function badge(r) {
+  return r.verified ? el('span', 'badge v', t('verified')) : r.has_proof ? el('span', 'badge p', t('pending')) : el('span', 'badge n', t('unverified'));
 }
 
 function emptyMsg(text) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = text; return p; }
@@ -461,6 +564,7 @@ function setLang(l, remember) {
   document.querySelectorAll('.field-err').forEach(e => e.textContent = '');
   document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
   if (geo) $('q-geo-msg').textContent = t('locOk');
+  if ($('q-proof').files[0]) $('q-proof-btn').textContent = t('proofChange');
   fillSelects();
   loadCounts(); loadRequests();
 }
@@ -527,44 +631,192 @@ $('r-form').addEventListener('submit', async e => {
   if (!ok) return;
   const btn = e.target.querySelector('button[type=submit]'), msg = $('r-msg');
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
-  const donor = { full_name: name, blood_type: $('r-type').value, moughataa: place, phone };
+  const last = $('r-last').value || null;
+  const donor = { full_name: name, blood_type: $('r-type').value, moughataa: place, phone, last_donation: last };
   if (geo) { donor.lat = geo.lat; donor.lng = geo.lng; }
   const { error } = await db.from('donors').insert(donor);
   btn.disabled = false; btn.textContent = t('registerBtn');
-  if (error && error.code === '23505') { setErr('r-phone', 'errDup'); return; }
+  if (error && error.code === '23505') { setErr('r-phone', 'errDup'); showNotify(phone); return; }
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
-  msg.className = 'msg ok'; msg.textContent = t('regOk');
-  e.target.reset(); fillSelects();
+  store('qatra-me', { name, phone });
+  let text = t('regOk');
+  if (last) {
+    const back = new Date(last + 'T12:00:00'); back.setDate(back.getDate() + REST_DAYS);
+    if (back > new Date()) text += ' ' + t('restUntil')(fmtDate(back));
+  }
+  msg.className = 'msg ok'; msg.textContent = text;
+  e.target.reset(); fillSelects(); showNotify(phone); loadCounts();
 });
 
+// ===== Notifications for donors =====
+let notifyPhone = null;
+function showNotify(phone) { notifyPhone = phone; $('r-notify').style.display = ''; $('r-notify-msg').textContent = ''; }
+function b64ToU8(b64) {
+  const pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function enableNotify() {
+  const m = $('r-notify-msg');
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    m.textContent = IS_IOS && !standalone ? t('iosHome') : t('noPush'); return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { m.textContent = t('pushDenied'); return; }
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) });
+    const j = sub.toJSON();
+    const { error } = await db.from('push_subs').insert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, phone: notifyPhone, lang });
+    if (error && error.code !== '23505') throw error;
+    m.textContent = t('pushOk'); $('r-notify-btn').disabled = true;
+  } catch (err) { console.error(err); m.textContent = t('saveErr'); }
+}
+$('r-notify-btn').addEventListener('click', enableNotify);
+
 // ===== 3. Urgent requests =====
+let reqGen = 0;   // only the latest call may draw (the page asks several times on arrival)
 async function loadRequests() {
+  const gen = ++reqGen;
+  const cols = 'id,blood_type,hospital,moughataa,units,note,status,created_at,lat,lng,verified,has_proof';
+  const [mineCards, { data, error }] = await Promise.all([
+    loadMine(),
+    db.from('requests').select(cols).eq('status', 'open').order('created_at', { ascending:false })
+  ]);
+  if (gen !== reqGen) return;
+  $('my-list').replaceChildren(...mineCards);
   const list = $('u-list'); list.innerHTML = '';
-  const { data, error } = await db.from('requests').select('*').eq('status', 'open').order('created_at', { ascending:false });
   if (error) { list.appendChild(emptyMsg(t('loadErr'))); console.error(error); return; }
-  if (!data.length) { list.appendChild(emptyMsg(t('noRequests'))); return; }
+  const mine = new Set(load('qatra-my-ids', []));
+  const rows = data.filter(r => !mine.has(r.id));            // your own requests are shown above, in "Your request"
+  if (!rows.length) { list.appendChild(emptyMsg(t('noRequests'))); return; }
   const hasPos = r => typeof r.lat === 'number' && typeof r.lng === 'number';
-  if (geo) data.sort((a, b) => (hasPos(a) ? km(geo, a) : 1e9) - (hasPos(b) ? km(geo, b) : 1e9));
-  data.forEach(r => {
-    const card = document.createElement('div'); card.className = 'card';
-    const info = document.createElement('div');
-    const name = document.createElement('div'); name.className = 'name';
+  if (geo) rows.sort((a, b) => (hasPos(a) ? km(geo, a) : 1e9) - (hasPos(b) ? km(geo, b) : 1e9));
+  rows.forEach(r => {
+    const card = el('div', 'card'), info = el('div');
+    const name = el('div', 'name');
     name.appendChild(document.createTextNode(t('need') + ' ')); name.appendChild(typeTag(r.blood_type));
-    name.appendChild(document.createTextNode(t('units_n')(r.units)));
-    const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = hospitalLabel(r.hospital) + (r.moughataa ? ' — ' + placeName(r.moughataa) : '') + (r.note ? ' · ' + r.note : '');
+    name.appendChild(document.createTextNode(t('units_n')(r.units))); name.appendChild(badge(r));
+    const meta = el('div', 'meta', hospitalLabel(r.hospital) + (r.moughataa ? ' — ' + placeName(r.moughataa) : '') + (r.note ? ' · ' + r.note : ''));
     info.append(name, meta);
-    if (geo && hasPos(r)) {
-      const d = document.createElement('div'); d.className = 'dist'; d.textContent = t('away')(fmtKm(km(geo, r)));
-      info.appendChild(d);
-    }
+    if (geo && hasPos(r)) info.appendChild(el('div', 'dist', t('away')(fmtKm(km(geo, r)))));
     if (hasPos(r)) {
-      const a = document.createElement('a'); a.className = 'map'; a.target = '_blank'; a.rel = 'noopener';
-      a.href = 'https://www.google.com/maps?q=' + r.lat + ',' + r.lng; a.textContent = t('onMap');
-      info.appendChild(a);
+      const a = el('a', 'map', t('onMap')); a.target = '_blank'; a.rel = 'noopener';
+      a.href = 'https://www.google.com/maps?q=' + r.lat + ',' + r.lng; info.appendChild(a);
     }
-    card.append(info, whatsapp(r.contact_phone));
+    const give = el('button', 'give', t('canGive')); give.type = 'button';
+    give.addEventListener('click', () => openRespond(card, r, give));
+    card.append(info, give);
     list.appendChild(card);
+  });
+}
+
+// "I can donate": the donor leaves a number, only the family sees it
+function openRespond(card, r, give) {
+  const old = card.querySelector('.resp'); if (old) { old.remove(); return; }
+  const f = el('form', 'resp'); f.noValidate = true;
+  const n = el('input'); n.maxLength = 80; n.autocomplete = 'name'; n.value = me().name || '';
+  const ph = el('input'); ph.inputMode = 'tel'; ph.maxLength = 16; ph.dir = 'ltr'; ph.lang = 'en'; ph.placeholder = '22000000'; ph.value = me().phone || '';
+  const nErr = el('div', 'field-err'), pErr = el('div', 'field-err'), msg = el('p', 'msg');
+  const btn = el('button', 'btn', t('respSend')); btn.type = 'submit';
+  f.append(el('label', null, t('fullName')), n, nErr, el('label', null, t('phone')), ph, pErr, btn, msg, el('p', 'privacy', t('respHint')));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = n.value.trim(), phone = toWestern(ph.value); ph.value = phone;
+    const okN = name.length >= 3, okP = PHONE_RE.test(phone);
+    n.classList.toggle('invalid', !okN); nErr.textContent = okN ? '' : t('errName');
+    ph.classList.toggle('invalid', !okP); pErr.textContent = okP ? '' : t('errPhone');
+    if (!okN || !okP) return;
+    btn.disabled = true; btn.textContent = t('saving');
+    const { error } = await db.from('responses').insert({ request_id: r.id, donor_name: name, donor_phone: phone });
+    btn.disabled = false; btn.textContent = t('respSend');
+    if (error && error.code !== '23505') { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
+    store('qatra-me', { name, phone });
+    msg.className = 'msg ok'; msg.textContent = error ? t('respDup') : t('respOk');
+    btn.style.display = 'none'; n.disabled = ph.disabled = true; give.disabled = true;
+  });
+  card.appendChild(f); (n.value ? ph : n).focus();
+}
+
+// ===== Your own requests (opened with their secret link) =====
+async function loadMine() {
+  const tokens = myTokens(), cards = []; if (!tokens.length) return cards;
+  const keep = [], ids = [];
+  for (const token of tokens) {
+    const { data, error } = await db.rpc('my_request', { p_token: token });
+    if (error) { keep.push(token); console.error(error); continue; }
+    if (!data || data.status !== 'open') continue;         // closed or deleted: forget it
+    keep.push(token); ids.push(data.id);
+    cards.push(mineCard(token, data));
+  }
+  store('qatra-my-requests', keep); store('qatra-my-ids', ids);
+  return cards;
+}
+
+function mineCard(token, r) {
+  const c = el('div', 'box mine');
+  const h = el('h3'); h.appendChild(document.createTextNode(t('myReq') + ': ' + t('need') + ' ')); h.appendChild(typeTag(r.blood_type));
+  h.appendChild(document.createTextNode(t('units_n')(r.units))); h.appendChild(badge(r));
+  c.append(h, el('div', 'meta', hospitalLabel(r.hospital) + (r.moughataa ? ' — ' + placeName(r.moughataa) : '')));
+  const list = r.responses || [];
+  c.appendChild(el('div', 'hint', list.length ? t('answered')(list.length) : t('noAnswer')));
+  list.forEach(x => {
+    const row = el('div', 'donor-row'), who = el('div');
+    who.append(el('div', 'name', x.name)); const num = el('bdi', 'meta', x.phone); num.dir = 'ltr'; who.append(num);
+    const btns = el('div', 'btns');
+    const call = el('a', 'small', t('call')); call.href = 'tel:+222' + x.phone;
+    const wa = el('a', 'small', t('whatsapp')); wa.href = 'https://wa.me/222' + x.phone; wa.target = '_blank'; wa.rel = 'noopener';
+    btns.append(call, wa);
+    if (x.donated) btns.append(el('span', 'small done', t('gave')));
+    else {
+      const g = el('button', 'small', t('markGave')); g.type = 'button';
+      g.addEventListener('click', async () => {
+        g.disabled = true;
+        const { data, error } = await db.rpc('mark_donated', { p_token: token, p_response: x.id });
+        if (error || !data) { g.disabled = false; console.error(error); return; }
+        g.replaceWith(el('span', 'small done', t('gave')));
+      });
+      btns.append(g);
+    }
+    row.append(who, btns); c.appendChild(row);
+  });
+  c.appendChild(linkBlock(token));
+  const close = el('button', 'btn-light', t('closeBtn')); close.type = 'button';
+  close.addEventListener('click', async () => {
+    if (!close.dataset.sure) { close.dataset.sure = '1'; close.textContent = t('closeConfirm'); return; }
+    close.disabled = true;
+    const { error } = await db.rpc('close_request', { p_token: token });
+    if (error) { close.disabled = false; console.error(error); return; }
+    c.replaceChildren(el('p', 'msg ok', t('closed')));
+    store('qatra-my-requests', myTokens().filter(x => x !== token));
+  });
+  c.appendChild(close);
+  return c;
+}
+
+function linkBlock(token) {
+  const d = el('div');
+  d.append(el('div', 'hint', t('saveLink')), el('div', 'linkbox', requestLink(token)));
+  const wa = el('a', 'small', t('sendToMe')); wa.target = '_blank'; wa.rel = 'noopener'; wa.style.display = 'inline-block'; wa.style.marginTop = '6px';
+  wa.href = 'https://wa.me/?text=' + encodeURIComponent('قطرة / Qatra: ' + requestLink(token));
+  d.appendChild(wa);
+  return d;
+}
+
+// shrink the photo before sending (saves mobile data)
+function toJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      cv.toBlob(b => b ? resolve(b) : reject(new Error('jpeg')), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
   });
 }
 
@@ -610,18 +862,33 @@ $('q-form').addEventListener('submit', async e => {
   if (!ok) return;
   const btn = e.target.querySelector('button[type=submit]'), msg = $('q-msg');
   btn.disabled = true; btn.textContent = t('saving'); msg.textContent = '';
+  const id = uuid(), token = uuid();
   const row = {
+    id, manage_token: token,
     blood_type: $('q-type').value, units: parseInt($('q-units').value, 10) || 1,
     hospital, moughataa: place, contact_phone: phone, note: $('q-note').value.trim() || null
   };
+  let photoFailed = false;
+  const file = $('q-proof').files[0];
+  if (file) {
+    try {
+      const jpg = await toJpeg(file);
+      const up = await db.storage.from('proofs').upload(id + '.jpg', jpg, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      row.proof_path = id + '.jpg';
+    } catch (err) { console.error(err); photoFailed = true; }
+  }
   const hpos = HOSPITALS.find(x => x[1] === hospital);
   if (hpos && hpos[3] !== undefined) { row.lat = hpos[3]; row.lng = hpos[4]; }
   else if (geo) { row.lat = geo.lat; row.lng = geo.lng; }
   const { error } = await db.from('requests').insert(row);
   btn.disabled = false; btn.textContent = t('requestBtn');
   if (error) { msg.className = 'msg err'; msg.textContent = t('saveErr'); console.error(error); return; }
-  msg.className = 'msg ok'; msg.textContent = t('reqOk');
+  store('qatra-my-requests', [token].concat(myTokens()));
+  msg.className = 'msg ok'; msg.textContent = t('reqOk') + (photoFailed ? ' ' + t('uploadErr') : '');
+  $('q-link').replaceChildren(linkBlock(token));
   e.target.reset(); $('q-hospital-other').style.display = 'none'; fillSelects(); loadRequests();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 $('q-hospital').addEventListener('change', () => {
@@ -633,6 +900,17 @@ $('q-hospital').addEventListener('change', () => {
   if (place) { $('q-place').value = place; $('q-place').classList.remove('invalid'); $('q-place-err').textContent = ''; }
   $('q-hospital').classList.remove('invalid'); $('q-hospital-err').textContent = '';
 });
+
+// photo button in the app's language (the browser's own button shows its language)
+function showProof() {
+  const f = $('q-proof').files[0], box = $('q-proof-show');
+  box.style.display = f ? 'flex' : 'none';
+  $('q-proof-btn').textContent = t(f ? 'proofChange' : 'proofBtn');
+  if (f) { const img = $('q-proof-img'); if (img.src) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(f); }
+}
+$('q-proof-btn').addEventListener('click', () => $('q-proof').click());
+$('q-proof').addEventListener('change', showProof);
+$('q-form').addEventListener('reset', () => setTimeout(showProof));
 
 // ===== Tabs, language, filters =====
 function showTab(name) {
@@ -649,6 +927,16 @@ document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click'
 
 ['r-name','r-place','r-phone','q-place','q-phone'].forEach(id =>
   $(id).addEventListener('input', () => { $(id).classList.remove('invalid'); $(id + '-err').textContent = ''; }));
+
+// opened from a request's secret link: remember it on this phone
+(() => {
+  const r = new URLSearchParams(location.search).get('r');
+  if (r && /^[0-9a-f-]{36}$/i.test(r)) {
+    if (!myTokens().includes(r)) store('qatra-my-requests', [r].concat(myTokens()));
+    history.replaceState(null, '', location.pathname);
+  }
+})();
+$('r-last').max = todayISO();
 
 setLang(savedLang() || browserLang());
 locate(true);   // ask for the location once, on arrival
