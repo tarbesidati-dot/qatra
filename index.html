@@ -41,8 +41,13 @@
   .top { max-width:720px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   h1 { margin:0; font-size:22px; }
   .sub { margin:2px 0 0; font-size:13px; opacity:.9; }
-  .langs { display:flex; gap:4px; flex-wrap:wrap; }
-  .langs button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:5px 9px; cursor:pointer; font-weight:600; }
+  .head-btns { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .head-btns .share-app { margin-top:0; padding:4px 10px; font-size:12px; border-radius:7px; }
+  .install-help { margin:8px 0 0; font-size:13px; line-height:1.6; background:rgba(255,255,255,.15); border-radius:8px; padding:8px 10px; }
+  .share-app { margin-top:8px; background:#fff; color:var(--red); border:0; border-radius:8px; padding:6px 12px; font-weight:700; font-size:14px; cursor:pointer; }
+  .share { background:#fff; color:var(--ink); border:1px solid var(--line); padding:6px 10px; border-radius:8px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .langs { display:flex; gap:4px; flex-wrap:nowrap; flex-shrink:0; align-self:flex-start; }
+  .langs button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:6px; padding:2px 6px; font-size:11px; cursor:pointer; font-weight:600; }
   .langs button.on { background:#fff; color:var(--red); }
   main { max-width:720px; margin:auto; padding:16px; }
   .tabs { display:flex; gap:6px; margin-bottom:14px; }
@@ -114,6 +119,11 @@
       <button data-lang="en">EN</button>
     </div>
   </div>
+  <div class="head-btns">
+    <button type="button" id="share-app" class="share-app" data-t="shareApp"></button>
+    <button type="button" id="install-app" class="share-app" data-t="installApp" style="display:none"></button>
+  </div>
+  <p class="install-help" id="install-help" style="display:none"></p>
 </header>
 
 <main>
@@ -379,6 +389,12 @@ const T = {
     errName:'اكتب اسمك الكامل (3 أحرف على الأقل).', errPhone:'الرقم الذي أدخلته غير صحيح.',
     errPlace:'اختر المقاطعة.', errHospital:'اختر المستشفى أو اكتب اسمه.', errDup:'هذا الرقم مسجّل من قبل في قطرة.',
 
+    installApp:'📲 ثبّت قطرة على هاتفك',
+    iosInstall:'على الآيفون: افتح قطرة في Safari، واضغط زر المشاركة ⬆️ في الأسفل، ثم «إضافة إلى الشاشة الرئيسية» ثم «إضافة».',
+    otherInstall:'افتح قطرة في Chrome، ثم اضغط ⋮ في الأعلى واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».',
+    shareApp:'📤 شارك قطرة', share:'📤 شارك', shared:'✓ نُسخ',
+    shareAppText:'قطرة: منصة مجانية للتبرع بالدم في نواكشوط. سجّل متبرعاً أو انشر طلبك، فقطرة منك حياة لغيرك 🩸',
+    shareReqText:(ty, pl)=>`🩸 مطلوب دم ${ty} في ${pl}. إذا استطعت التبرع، افتح قطرة واضغط «أستطيع التبرع»:`,
     unknownType:'لا أعرف فصيلتي', unknownCount:n=>`و${n} متبرع لا يعرفون فصيلتهم`, regUnknown:'ستعرف فصيلتك عند أول تبرع، فبنك الدم يفحص كل كيس دم.',
     lastDonation:'آخر مرة تبرعت فيها بالدم (اختياري)',
     lastHint:'اتركه فارغاً إذا لم تتبرع في آخر 3 أشهر. بعد كل تبرع ترتاح 3 أشهر، ولا نعرضك للمحتاجين خلالها.',
@@ -423,6 +439,12 @@ const T = {
     errName:'Indiquez votre nom complet (3 lettres minimum).', errPhone:'Le numéro saisi est incorrect.',
     errPlace:'Choisissez la moughataa.', errHospital:'Choisissez ou écrivez l\'hôpital.', errDup:'Ce numéro est déjà inscrit sur Qatra.',
 
+    installApp:'📲 Installer Qatra',
+    iosInstall:'Sur iPhone : ouvrez Qatra dans Safari, touchez Partager ⬆️ en bas, puis « Sur l\'écran d\'accueil » et « Ajouter ».',
+    otherInstall:'Ouvrez Qatra dans Chrome, touchez ⋮ en haut, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».',
+    shareApp:'📤 Partager Qatra', share:'📤 Partager', shared:'✓ Copié',
+    shareAppText:'Qatra : plateforme gratuite de don de sang à Nouakchott. Inscrivez-vous comme donneur ou publiez une demande 🩸',
+    shareReqText:(ty, pl)=>`🩸 Besoin de sang ${ty} à ${pl}. Si vous pouvez donner, ouvrez Qatra et touchez « Je peux donner » :`,
     unknownType:'Je ne connais pas mon groupe', unknownCount:n=>`et ${n} donneur(s) qui ne connaissent pas leur groupe`, regUnknown:'Vous connaîtrez votre groupe au premier don : la banque de sang analyse chaque poche.',
     lastDonation:'Dernier don de sang (facultatif)',
     lastHint:'Laissez vide si vous n\'avez pas donné depuis 3 mois. Après chaque don, vous vous reposez 3 mois et n\'êtes pas affiché pendant ce temps.',
@@ -467,6 +489,12 @@ const T = {
     errName:'Enter your full name (at least 3 letters).', errPhone:'The number you entered is incorrect.',
     errPlace:'Choose a district.', errHospital:'Choose or type the hospital.', errDup:'This number is already registered on Qatra.',
 
+    installApp:'📲 Install Qatra',
+    iosInstall:'On iPhone: open Qatra in Safari, tap Share ⬆️ at the bottom, then "Add to Home Screen" and "Add".',
+    otherInstall:'Open Qatra in Chrome, tap ⋮ at the top, then "Install app" or "Add to Home screen".',
+    shareApp:'📤 Share Qatra', share:'📤 Share', shared:'✓ Copied',
+    shareAppText:'Qatra: a free blood donation platform in Nouakchott. Sign up as a donor or post a request 🩸',
+    shareReqText:(ty, pl)=>`🩸 ${ty} blood needed at ${pl}. If you can donate, open Qatra and tap "I can donate":`,
     unknownType:"I don't know my blood type", unknownCount:n=>`and ${n} donor(s) who don't know their type`, regUnknown:'You will learn your blood type at your first donation: the blood bank tests every bag.',
     lastDonation:'Last time you gave blood (optional)',
     lastHint:'Leave empty if you have not given in the last 3 months. After each donation you rest 3 months and are not shown meanwhile.',
@@ -735,7 +763,10 @@ async function loadRequests() {
     }
     const give = el('button', 'give', t('canGive')); give.type = 'button';
     give.addEventListener('click', () => openRespond(card, r, give));
-    card.append(info, give);
+    const sh = el('button', 'share', t('share')); sh.type = 'button';
+    sh.addEventListener('click', () => shareText(t('shareReqText')(r.blood_type, hospitalLabel(r.hospital) + (r.moughataa ? ' (' + placeName(r.moughataa) + ')' : '')), sh));
+    const acts = el('div', 'actions'); acts.append(give, sh);
+    card.append(info, acts);
     list.appendChild(card);
   });
 }
@@ -928,10 +959,38 @@ $('q-hospital').addEventListener('change', () => {
   $('q-hospital').classList.remove('invalid'); $('q-hospital-err').textContent = '';
 });
 
+// ===== Sharing: the phone's own share menu (WhatsApp, Facebook, SMS...), else WhatsApp =====
+async function shareText(text, btn) {
+  const data = { title: 'قطرة / Qatra', text, url: APP_URL };
+  if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const w = window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + APP_URL), '_blank');
+  if (!w && navigator.clipboard) { try { await navigator.clipboard.writeText(text + ' ' + APP_URL); if (btn) btn.textContent = t('shared'); } catch (e) {} }
+}
+$('share-app').addEventListener('click', e => shareText(t('shareAppText'), e.currentTarget));
+
+// ===== Install Qatra on the phone (icon on the home screen) =====
+let installEvt = null;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstall() { if (!isStandalone() && !ADMIN) $('install-app').style.display = ''; }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; $('install-app').style.display = 'none'; $('install-help').style.display = 'none'; });
+$('install-app').addEventListener('click', async () => {
+  if (installEvt) {                       // Android / Chrome: the phone asks "Install Qatra?"
+    installEvt.prompt();
+    const choice = await installEvt.userChoice; installEvt = null;
+    if (choice.outcome === 'accepted') $('install-app').style.display = 'none';
+    return;
+  }
+  const h = $('install-help');             // iPhone or other browsers: show how to do it
+  h.textContent = t(IS_IOS ? 'iosInstall' : 'otherInstall');
+  h.style.display = h.style.display === 'none' ? '' : 'none';
+});
+setTimeout(showInstall, 2500);             // also offer it where the browser never asks (iPhone, in-app browsers)
+
 // ===== Admin page (?admin) =====
 const ADMIN = new URLSearchParams(location.search).has('admin');
 async function adminStart() {
-  document.querySelector('.tabs').style.display = 'none'; $('donate-fab').classList.add('hidden');
+  document.querySelector('.tabs').style.display = 'none'; $('donate-fab').classList.add('hidden'); $('share-app').style.display = 'none';
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'admin'));
   const { data } = await db.auth.getSession();
   if (data && data.session) adminLoad(); else { $('a-login').style.display = ''; $('a-panel').style.display = 'none'; }
